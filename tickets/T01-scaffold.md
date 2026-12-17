@@ -6,7 +6,8 @@ PRD refs: Standard schema; FR21 (minimal, promoted); Model choice and cost (MVP 
 
 Scope: `pyproject.toml` (ruff; pytest markers `docker`, `live`), `CLAUDE.md`, `.env.example`, `schema.py`, `builder/profile_schema.json`,
 `model/adapter.py`, `model/providers/{fake,free}.py`, `app/store.py`, `docs/api.md`, `docs/design.md`, `frontend/src/styles/tokens.css`
-Out of scope: React app, Docker, vendor HTTP, Anthropic provider (config slot only). If T01 runs long, `design.md` and `tokens.css` move to the start of T08.
+Out of scope: React app, Docker, vendor HTTP, Anthropic provider (config slot only).
+Safety valve (PLAN.md, Day 1 cut order): only if T01 runs long, criteria 7–8, `docs/design.md`, `tokens.css` and `tests/test_design_files.py` move to the start of T08. `docs/api.md` always stays here.
 
 Acceptance criteria:
 1. Schema: UTC timestamps, timezone-less ones rejected, email lowercased, URIs → stable IDs; `RunMetadata` requires token_role, coverage, entity_results. [Accurate] [Transparent]

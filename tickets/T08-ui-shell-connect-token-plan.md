@@ -8,6 +8,7 @@ Scope: `frontend/` (Vite + React + TS; Tailwind theme from `tokens.css`, default
 `src/app/Shell.tsx`, `src/screens/{Connect,Token,PlanApproval}.tsx`, `src/components/SealedApproval.tsx`, `src/lib/api.ts`,
 `src/fixtures/` (match `docs/api.md`), `src/copy/`, Vitest + Playwright config; FastAPI serves the build
 Out of scope: Progress, Results approval, Job detail; component kits; spec-generated token instructions (FR18 full)
+Only if the T01 safety valve fired: start by doing T01 criteria 7–8 (`docs/design.md`, `tokens.css`) and add `tests/test_design_files.py` to Done-when.
 
 Acceptance criteria:
 1. Lint fails on colours, sizes or shadows outside `tokens.css`, arbitrary Tailwind values and default palette classes. [Usable]

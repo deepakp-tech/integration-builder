@@ -4,7 +4,8 @@ Depends on: T09a (input: Figma frames for Results approval and Job detail)
 Goal: Build Results approval and Job detail to `docs/design.md`, with hash-bound approval and plain state messages.
 PRD refs: User flow steps 6–7; Plain-language states; FR10, FR11, FR13, FR15 (Job detail), FR19 (promoted); Accurate, Usable, Transparent
 
-Scope: `src/screens/{ResultsApproval,JobDetail}.tsx`; `src/components/{MappingTable,CountBar,CoverageBanner,StateMessage}.tsx`; reuses SealedApproval
+Scope: `src/screens/{ResultsApproval,JobDetail}.tsx`; `src/components/{MappingTable,CountBar,CoverageBanner,StateMessage}.tsx`; reuses SealedApproval;
+built on `src/fixtures/` matching `docs/api.md` first, then connected to the real API
 Out of scope: per-row mapping reasons (FR20), editing config from the UI
 
 Acceptance criteria:

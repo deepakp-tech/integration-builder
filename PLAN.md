@@ -1,4 +1,8 @@
-# 4-day build plan (v2)
+# 4-day build plan (v3)
+
+Complete pack: `CLAUDE.md`, `PLAN.md`, `docs/architecture.md` and 11 tickets: T01, T02, T03, T04,
+T05, T06, T07, T08, T09a, T09b, T10. No ticket has been removed; T06 (Render + harness) is required
+by T07. The old `tickets/T09-ui-progress-results-detail.md` is replaced by T09a and T09b; delete it.
 
 ## Schedule
 | Day | Tickets | Evening |
@@ -56,7 +60,7 @@ T01 ──┬──> T02 ──────────────────�
 ## Risks to the 4-day plan
 | Risk | Day | Effect | Mitigation |
 | --- | --- | --- | --- |
-| T01 now carries schema, adapter, store, `api.md` and design files | 1 | Day 1 overruns | Safety valve: `design.md` and `tokens.css` move to the start of T08; `api.md` stays |
+| T01 now carries schema, adapter, store, `api.md` and design files | 1 | Day 1 overruns | Safety valve (only if needed): design files move to the start of T08; `api.md` stays |
 | "Before T6" open questions unanswered (no real booking) | 1–2 | T06 cannot verify usage | Book 2 test meetings and record non-admin results on Day 1 |
 | mitmproxy + Docker networking takes longer than planned | 2 | T03 or T06 slips | Reverse-proxy mode; addon unit tests run without Docker; Docker tests marked separately |
 | Free model gives invalid structured output, with no repair loop | 2 | T05 fails on Calendly | T01 smoke test and T05 live test; use JSON-schema mode or tool calling; if it still fails, build the 1-attempt repair first |
@@ -68,8 +72,9 @@ T01 ──┬──> T02 ──────────────────�
 ## Cut order if a day slips
 PRD cut order applies first: canary scan → red-team raw-socket/file-read cases → escalation view as a
 downloadable trace → custom slot (deferred) → obscure-API eval (deferred) → simpler mapping screen.
-- Day 1: move `docs/design.md` and `tokens.css` to the start of T08 (`docs/api.md` stays in T01);
-  then move T02's resume test into T06.
+- Day 1 (safety valve, used only if T01 runs long): T01 criteria 7–8 (`docs/design.md`, `tokens.css`,
+  `tests/test_design_files.py`) move to the start of T08; `docs/api.md` stays in T01. By default they
+  stay in T01. Next cut: move T02's resume test into T06.
 - Day 2: T03 Docker red-team tests move into the T10 eval run (addon unit tests stay); T06 fault suite
   keeps the demo-critical minimum (401, 403, 429, 5xx, partial paging), the rest moves to T10.
 - Day 3: T08 e2e test moves to Day 4 (fixture-based tests stay); budgets enforce only steps and cost.

@@ -13,7 +13,8 @@ Python that imports `ce_runtime`. Reference app: Calendly. Source of truth: the 
 - `proxy/`, `sandbox/` — mitmproxy addon (reverse-proxy mode); locked-down container
 - `app/` — FastAPI API, orchestrator, approvals, event stream, SQLite; serves the built frontend
 - `frontend/` — React + Vite + TS, Tailwind from `src/styles/tokens.css`, Framer Motion, lucide-react
-- `docs/design.md` (visual rules, fidelity checklist) and `docs/api.md` (API and event contract) are binding
+- `docs/design.md` (visual rules, fidelity checklist), `docs/api.md` (API and event contract) and
+  `docs/architecture.md` (how the parts fit) are binding
 - `evals/`, `configs/`, `tests/` (mirrors the tree), `tickets/` (one ticket at a time)
 
 ## Commands
