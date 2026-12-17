@@ -59,6 +59,14 @@ class FaultTransport(httpx.BaseTransport):
     def exchanges(self) -> list[Exchange]:
         return self.inner.exchanges
 
+    @property
+    def tag(self) -> str:
+        return self.inner.tag
+
+    @tag.setter
+    def tag(self, value: str) -> None:
+        self.inner.tag = value
+
     def _page(self, path: str, query: str) -> int:
         seen = self._pages.setdefault(path, [])
         key = canonical_query(query)

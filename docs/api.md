@@ -4,6 +4,10 @@ Binding for T07 (implementation, contract test) and T08–T09b (frontend fixture
 `frontend/src/fixtures/`). Base path: `/api`. All bodies are JSON (`application/json`) unless
 stated. Timestamps are ISO 8601 in UTC with a `Z` suffix.
 
+**MVP (T07-lite):** clients poll `GET /jobs/{id}`; there is no SSE stream. Long stages run on the
+server after the response that starts them. Endpoints marked "Not in the MVP" are designed but not
+implemented.
+
 ## Conventions
 
 - **Tokens never leave the server.** No response, event, trace or log contains a vendor token. The
@@ -18,8 +22,16 @@ stated. Timestamps are ISO 8601 in UTC with a `Z` suffix.
 
 ### Job states
 
-Build job (`job.state`): `INGESTING`, `NEEDS_SPEC`, `PROFILING`, `VERIFYING`,
-`AWAITING_PLAN_APPROVAL`, `TESTING`, `AWAITING_RESULTS_APPROVAL`, `READY`, `FAILED`, `ESCALATED`.
+Build job (`job.state`): `NEW`, `INGESTING`, `NEEDS_SPEC`, `PROFILING`, `VERIFYING`,
+`AWAITING_PLAN_APPROVAL`, `TESTING`, `AWAITING_RESULTS_APPROVAL`, `READY`, `FAILED`,
+`PAUSED_AUTH`, `PAUSED_PERMISSION`, `HELD_FOR_REVIEW`.
+
+Happy path: `NEW → INGESTING → PROFILING → VERIFYING → AWAITING_PLAN_APPROVAL → TESTING →
+AWAITING_RESULTS_APPROVAL → READY`. `NEEDS_SPEC`, `FAILED` and `READY` are final. `PAUSED_AUTH`
+(token missing or rejected) and `PAUSED_PERMISSION` (a required read was refused) resume to
+`TESTING` when a new token is submitted. `HELD_FOR_REVIEW` (a test check failed) waits for an
+engineer. Escalation is a `FAILED` or `NEEDS_SPEC` job with a trace (`GET /jobs/{id}/trace`).
+Illegal moves answer `409` `invalid_transition`.
 
 Connector run (`run.state`): `STARTED`, `FETCHING`, `VALIDATING`, `PUBLISHED`, `PAUSED_AUTH`,
 `PAUSED_PERMISSION`, `FAILED_RESUMABLE`, `HELD_FOR_REVIEW`, `QUARANTINED`.
@@ -56,7 +68,9 @@ Request:
 { "app_name": "Calendly", "docs_url": null }
 ```
 
-`docs_url` is optional. Response `201`: a `Job` with `state` `"INGESTING"`.
+`docs_url` is optional. Response `201`: a `Job` with `state` `"INGESTING"`. Finding the spec,
+profiling, verifying and rendering run after the response; poll `GET /jobs/{id}` until
+`AWAITING_PLAN_APPROVAL`, `NEEDS_SPEC` or `FAILED`.
 
 ### `GET /jobs`
 
@@ -80,9 +94,11 @@ Response `200`: a `Job`. `404` if the job does not exist.
 
 ### `POST /jobs/{id}/token`
 
-Give the job a vendor token. The server keeps it in memory (or an encrypted local file) and hands
-it to the proxy for this job only. The token is never returned, echoed, logged or stored in
-SQLite.
+Give the job a vendor token. The server keeps it in memory only and hands it to the egress guard
+for this job's test run; it is dropped when the job ends. The token is never returned, echoed,
+logged or stored in SQLite, steps, traces or files. Sending a token while the job is
+`PAUSED_AUTH` or `PAUSED_PERMISSION` resumes the test run. On a finished job the token is not kept
+and the current `token_status` is returned.
 
 Request:
 
@@ -100,8 +116,12 @@ Response `200`:
 
 ### `POST /jobs/{id}/connection-test`
 
-Check the stored token with the vendor's current-user call. Before Approval 1, this is the only
-vendor call. The token is never returned here either.
+Check the stored token with the vendor. Allowed before plan approval, once the plan is ready
+(`409` `"not_ready"` before that or on a finished job). It makes two GET requests only: the
+current-user call (`/users/me`) and that user's own membership lookup
+(`/organization_memberships?user=<me>&organization=<org>` for Calendly). Both go through the egress
+guard and are tagged `connection_test` in the egress log and in Job detail; before Approval 1 they
+are the only vendor requests. The token is never returned here either.
 
 Request:
 
@@ -115,14 +135,17 @@ Response `200`:
 {
   "ok": true,
   "token_role": "admin",
-  "message": "Connected as an organization admin.",
+  "message": "Connected as a Calendly admin, so the test can read everyone.",
   "next_step": "Continue to review the plan.",
   "technical": { "method": "GET", "path": "/users/me", "status": 200 }
 }
 ```
 
-If the vendor rejects the token: `ok: false`, `token_role: null` and a plain `message`. The status
-appears only in `technical`.
+`token_role` is `"admin"` when the caller's own membership role maps to admin, otherwise `"user"`
+(also when the token can't read memberships). If the vendor rejects the token, or the role can't be
+read, `ok` is `false` and `token_role` is `null` (unknown, never `"user"`) with a plain `message`;
+a rejected token is dropped and `token_status` becomes `"rejected"`. With no token stored, nothing
+is sent: `ok: false`, `technical: null`. The status appears only in `technical`.
 
 ### `GET /jobs/{id}/plan`
 
@@ -165,6 +188,11 @@ Response `200`:
 { "approval_id": "apr_1", "kind": "plan", "content_hash": "sha256:4b1e…", "job_state": "TESTING" }
 ```
 
+The test run starts after the response; poll until `AWAITING_RESULTS_APPROVAL`, a paused state,
+`HELD_FOR_REVIEW` or `FAILED`. A rejection answers `job_state` `"FAILED"` and `approval_id` `null`.
+Approvals hold only while the content hash is unchanged; any change to the config or code
+invalidates both.
+
 ### `GET /jobs/{id}/results`
 
 The results preview for Approval 2. `409` `"not_ready"` before `AWAITING_RESULTS_APPROVAL`.
@@ -182,6 +210,7 @@ Response `200`:
     "entity_results": { "members": "verified", "invitations": "unverified", "scheduled_events": "forbidden" }
   },
   "counts": { "members": 42, "invitations": 0, "scheduled_events": null },
+  "people": { "members": 42, "pending_invitations": 0 },
   "preview": [
     {
       "entity": "members",
@@ -194,17 +223,44 @@ Response `200`:
       ]
     }
   ],
-  "checks": [ { "name": "pagination_no_duplicates", "passed": true, "message": "No user appeared twice across pages." } ],
-  "faults": [ { "case": "rate_limited", "passed": true, "message": "Waited and retried when Calendly asked us to slow down." } ]
+  "mappings": [ { "model": "User", "step": "members", "target": "role", "source": "$.role", "transform": "{\"default\": \"unknown\", \"map\": {\"admin\": \"admin\", \"owner\": \"admin\", \"user\": \"member\"}}", "reason": "Owners and admins are admins." } ],
+  "checks": [ { "name": "pagination", "passed": true, "message": "every next page was followed" } ],
+  "faults": [
+    {
+      "name": "server_error_mid_page",
+      "label": "Calendly has an error partway through the members list",
+      "expected": "Stop and publish nothing; the run can pick up where it stopped.",
+      "result": "passed",
+      "message": "Handled as expected.",
+      "technical": { "path": "/organization_memberships", "page": 2, "status": 500 }
+    }
+  ]
 }
 ```
+
+`mappings` is the full mapping table (source → target, transform, reason). `checks` are the
+harness checks: `provenance`, `pagination`, `counts`, `entity_results`. A non-admin token always
+gives `coverage` `"partial"`.
+
+`people` counts members and pending invitations separately (`null` when unknown, for example when
+that list was forbidden or the app has no such list). The count rule uses `members` only.
+
+`faults` is the per-job fault suite: after a test run that would publish, the job's recordings are
+replayed (no vendor calls) through five cases, in this order: `server_error_mid_page` (500 on page
+2), `forbidden` (403), `token_rejected` (401 on the current-user call), `rate_limited` (429 with
+the reset header) and `repeated_cursor`. Each has a plain `label`, the `expected` behaviour, a
+`result` of `"passed"`, `"failed"` or `"not_tried"` (for example, only one page came back) and a
+plain `message`; status codes appear only in `technical`. `"not_tried"` is never counted as passed.
 
 `counts` values are `null` when unknown: a forbidden or failed entity has no count, not `0`. An
 `"unverified"` entity has a count of `0`, meaning 200 with nothing returned.
 
 ### `POST /jobs/{id}/approvals/results`
 
-Approval 2, with the count rule. The server compares `expected_count` with the actual member count.
+Approval 2, with the count rule. The server compares `expected_count` with the number of members
+found (`people.members`; pending invitations are not counted); if that number is unknown (for
+example, members were forbidden) any exact or range expectation counts as a mismatch. `expected_count` is required
+when approving. On approval the run is published with its `run_metadata`.
 A mismatch is more than max(20% of expected, 5) apart. On a mismatch the admin must send an
 `acknowledgment`, or the server answers `422` with `error.code` `"count_mismatch"`.
 
@@ -231,7 +287,9 @@ Response `200`:
 
 ### `GET /jobs/{id}/detail`
 
-Job detail for engineers and curious admins. Technical fields are allowed here.
+Job detail for engineers and curious admins. Technical fields are allowed here. `requests` lists
+every connection test (`tag` `"connection_test"`) and then the latest test run (`"test_run"`);
+fault-suite replays are not vendor requests and are not listed.
 
 Response `200`:
 
@@ -239,7 +297,7 @@ Response `200`:
 {
   "job": { "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
   "steps": [ { "seq": 1, "name": "ingest", "status": "done", "started_at": "2026-12-17T09:00:00Z", "ended_at": "2026-12-17T09:00:20Z" } ],
-  "requests": [ { "at": "2026-12-17T09:12:01Z", "allowed": true, "reason": "Read-only request to Calendly.", "technical": { "method": "GET", "path": "/organization_memberships", "status": 200 } } ],
+  "requests": [ { "at": "2026-12-17T09:12:01Z", "allowed": true, "tag": "test_run", "reason": "Read-only request to Calendly.", "technical": { "method": "GET", "path": "/organization_memberships", "status": 200 } } ],
   "config": { "result": "supported" },
   "code": "from ce_runtime import …",
   "content_hash": "sha256:4b1e…",
@@ -256,10 +314,17 @@ holds no tokens or record values. `404` with `error.code` `"no_trace"` otherwise
 Response `200` (`application/json`, `Content-Disposition: attachment`):
 
 ```json
-{ "job_id": "job_8f2c", "state": "FAILED", "reason": "budget_exceeded", "steps": [], "requests": [], "model_usage": { "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0 } }
+{ "job_id": "job_8f2c", "state": "FAILED", "reason": "budget_exceeded", "steps": [], "requests": [], "failure": { "budget": "cost", "limit_usd": 1.5, "cost_usd": 1.62 }, "config": null, "model_usage": { "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0 } }
 ```
 
+`reason` is one of `no_spec_found`, `budget_exceeded` (`failure.budget` is `cost` or `steps`),
+`profiling_failed`, `unverified_config`, `test_failed`, `plan_rejected`, `results_rejected`.
+`requests` lists method, path and status of each vendor request; `config` is the config at the
+time (or `null`).
+
 ### `GET /jobs/{id}/events`
+
+**Not in the MVP** (T07-lite): poll `GET /jobs/{id}` and `GET /jobs/{id}/detail` instead.
 
 Server-Sent Events. Response `200`, `Content-Type: text/event-stream`. Each message has
 `event: <type>`, `id: <monotonic integer>`, and `data: <JSON>`. Clients resume with

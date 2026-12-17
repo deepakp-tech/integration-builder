@@ -84,6 +84,7 @@ class Exchange:
     query: str
     status: int
     body: Any  # parsed JSON, or None when the body is not JSON
+    tag: str = ""  # why the request was made, e.g. "connection_test" or "test_run"
 
 
 def canonical_query(query: str) -> str:
@@ -130,8 +131,13 @@ class EgressTransport(httpx.BaseTransport):
         self._scrub = scrub
         self._scrub_request = scrub_request
         self.exchanges: list[Exchange] = []
+        self.tag = ""  # set by the caller; copied onto every exchange logged after that
         if self._dir is not None and mode == "record":
             self._dir.mkdir(parents=True, exist_ok=True)
+
+    @property
+    def recordings_dir(self) -> Path | None:
+        return self._dir
 
     def __repr__(self) -> str:
         return f"EgressTransport(mode={self.mode!r}, host={self._origin[1]!r})"
@@ -199,7 +205,7 @@ class EgressTransport(httpx.BaseTransport):
             self._check_redirect(request, resp)
         body = _json_or_none(resp.content)
         self.exchanges.append(
-            Exchange(method, path, canonical_query(query), resp.status_code, body)
+            Exchange(method, path, canonical_query(query), resp.status_code, body, self.tag)
         )
         if self.mode == "record":
             self._save(method, path, query, resp, body)
