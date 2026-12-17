@@ -4,12 +4,16 @@ The schema is sent as written ($defs/$ref intact); the adapter validates the out
 """
 
 import json
+import logging
 from typing import Any
 
 import httpx
 
 from model.adapter import ProviderError
 
+log = logging.getLogger("model.adapter.gemini")
+MAX_OUTPUT_TOKENS = 8192
+THINKING_LEVEL = "minimal"  # the lowest level; the profile is extraction, not reasoning
 BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
@@ -43,6 +47,8 @@ class GeminiProvider:
                 "responseMimeType": "application/json",
                 "responseJsonSchema": json_schema,
                 "temperature": 0,
+                "maxOutputTokens": MAX_OUTPUT_TOKENS,
+                "thinkingConfig": {"thinkingLevel": THINKING_LEVEL},
             },
         }
         try:
@@ -59,6 +65,7 @@ class GeminiProvider:
         data: Any = None
         try:
             data = r.json()
+            log.info(json.dumps({"event": "gemini_finish", "detail": _finish_reason(data)}))
             text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
             obj = json.loads(text)
         except (KeyError, IndexError, ValueError) as e:

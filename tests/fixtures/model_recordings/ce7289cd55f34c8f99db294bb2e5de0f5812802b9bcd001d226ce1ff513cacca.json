@@ -1,0 +1,248 @@
+{
+  "synthetic": true,
+  "input_tokens": 0,
+  "output_tokens": 0,
+  "response": {
+    "result": "supported",
+    "base_url": "https://api.calendly.com",
+    "auth": {
+      "type": "bearer",
+      "token_kinds": [
+        "personal_access_token"
+      ],
+      "required_scopes": []
+    },
+    "pagination": {
+      "strategy": "cursor_next_url",
+      "next": "$.pagination.next_page",
+      "page_size_param": "count",
+      "sandbox_page_size": 1
+    },
+    "rate_limit": {
+      "limit_header": "X-RateLimit-Limit",
+      "reset_header": "X-RateLimit-Reset",
+      "budget_fraction": 0.2
+    },
+    "steps": [
+      {
+        "id": "current_user",
+        "method": "GET",
+        "path": "/users/me",
+        "params": {},
+        "path_bindings": {},
+        "paginate": false,
+        "extract": "$.resource",
+        "bind_as": "me",
+        "on_403": "fail"
+      },
+      {
+        "id": "members",
+        "method": "GET",
+        "path": "/organization_memberships",
+        "params": {
+          "organization": "{me.current_organization}"
+        },
+        "path_bindings": {},
+        "paginate": true,
+        "extract": "$.collection[*]",
+        "bind_as": null,
+        "on_403": "mark_forbidden"
+      },
+      {
+        "id": "invitations",
+        "method": "GET",
+        "path": "/organizations/{org_uuid}/invitations",
+        "params": {
+          "status": "pending"
+        },
+        "path_bindings": {
+          "org_uuid": "me.current_organization"
+        },
+        "paginate": true,
+        "extract": "$.collection[*]",
+        "bind_as": null,
+        "on_403": "mark_forbidden"
+      },
+      {
+        "id": "scheduled_events",
+        "method": "GET",
+        "path": "/scheduled_events",
+        "params": {
+          "organization": "{me.current_organization}",
+          "status": "active",
+          "min_start_time": "{window.start}",
+          "max_start_time": "{window.end}"
+        },
+        "path_bindings": {},
+        "paginate": true,
+        "extract": "$.collection[*]",
+        "bind_as": null,
+        "on_403": {
+          "fallback": "events_self",
+          "coverage": "partial"
+        }
+      },
+      {
+        "id": "events_self",
+        "method": "GET",
+        "path": "/scheduled_events",
+        "params": {
+          "user": "{me.uri}",
+          "status": "active",
+          "min_start_time": "{window.start}",
+          "max_start_time": "{window.end}"
+        },
+        "path_bindings": {},
+        "paginate": true,
+        "extract": "$.collection[*]",
+        "bind_as": null,
+        "on_403": "mark_forbidden"
+      }
+    ],
+    "mappings": {
+      "User": [
+        {
+          "step": "members",
+          "target": "source_user_id",
+          "source": "$.user.uri",
+          "transform": "stable_id",
+          "reason": "Calendly user IDs are URIs; the last segment is the stable ID."
+        },
+        {
+          "step": "members",
+          "target": "email",
+          "source": "$.user.email",
+          "transform": "lowercase",
+          "reason": "Email is the cross-app match key."
+        },
+        {
+          "step": "members",
+          "target": "display_name",
+          "source": "$.user.name",
+          "transform": "identity",
+          "reason": "User's full name."
+        },
+        {
+          "step": "members",
+          "target": "role_raw",
+          "source": "$.role",
+          "transform": "identity",
+          "reason": "Keep the vendor role as written."
+        },
+        {
+          "step": "members",
+          "target": "role",
+          "source": "$.role",
+          "transform": {
+            "map": {
+              "owner": "admin",
+              "admin": "admin",
+              "user": "member"
+            },
+            "default": "unknown"
+          },
+          "reason": "Observed roles: owner and admin are admins, user is a member."
+        },
+        {
+          "step": "members",
+          "target": "status",
+          "transform": {
+            "const": "active"
+          },
+          "reason": "A membership exists only for users who joined."
+        },
+        {
+          "step": "members",
+          "target": "created_at",
+          "source": "$.created_at",
+          "transform": "parse_datetime_utc",
+          "reason": "When the membership was created."
+        },
+        {
+          "step": "invitations",
+          "target": "source_user_id",
+          "source": "$.uri",
+          "transform": "stable_id",
+          "reason": "Invitations have no user yet; the invitation ID identifies the record."
+        },
+        {
+          "step": "invitations",
+          "target": "email",
+          "source": "$.email",
+          "transform": "lowercase",
+          "reason": "Email is the cross-app match key."
+        },
+        {
+          "step": "invitations",
+          "target": "status",
+          "source": "$.status",
+          "transform": {
+            "map": {
+              "pending": "invited"
+            },
+            "default": "unknown"
+          },
+          "reason": "Pending invitations are invited users; they are not merged into memberships."
+        },
+        {
+          "step": "invitations",
+          "target": "role",
+          "transform": {
+            "const": "unknown"
+          },
+          "reason": "Invitations do not state a role."
+        },
+        {
+          "step": "invitations",
+          "target": "created_at",
+          "source": "$.created_at",
+          "transform": "parse_datetime_utc",
+          "reason": "When the invitation was sent."
+        }
+      ],
+      "UsageMetric": [
+        {
+          "step": "scheduled_events",
+          "target": "user_ref",
+          "source": "$.event_memberships[*].user",
+          "transform": "stable_id",
+          "reason": "The event host is the user."
+        },
+        {
+          "step": "scheduled_events",
+          "target": "metric",
+          "transform": {
+            "const": "scheduled_events_hosted"
+          },
+          "reason": "Calendly has no usage endpoint; hosted events per day stand in for usage."
+        },
+        {
+          "step": "scheduled_events",
+          "target": "value",
+          "transform": "count",
+          "reason": "Daily total, not raw events."
+        },
+        {
+          "step": "scheduled_events",
+          "target": "period_start",
+          "source": "$.start_time",
+          "transform": "day_start_utc",
+          "reason": "Totals are per UTC day."
+        },
+        {
+          "step": "scheduled_events",
+          "target": "is_proxy",
+          "transform": {
+            "const": true
+          },
+          "reason": "Scheduled events are a proxy for usage, not true usage."
+        }
+      ]
+    },
+    "capabilities": {
+      "has_last_active": false,
+      "usage_is_proxy": true,
+      "coverage": "partial"
+    }
+  }
+}

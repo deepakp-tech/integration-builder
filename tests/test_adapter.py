@@ -322,3 +322,21 @@ def test_gemini_error_names_the_finish_reason(monkeypatch, body, expected):
     with pytest.raises(ProviderError, match=expected) as e:
         gemini.GeminiProvider("m", "k").complete("p", TOY_SCHEMA)
     assert "secret" not in str(e.value)
+
+
+def test_gemini_bounds_output_and_thinking_and_logs_finish_reason(monkeypatch, caplog):
+    from model.providers import gemini
+
+    sent = {}
+
+    def post(url, **kwargs):
+        sent.update(kwargs["json"]["generationConfig"])
+        candidate = {"finishReason": "STOP", "content": {"parts": [{"text": "{}"}]}}
+        return httpx.Response(200, json={"candidates": [candidate]})
+
+    monkeypatch.setattr(gemini.httpx, "post", post)
+    with caplog.at_level(logging.INFO, logger="model.adapter.gemini"):
+        gemini.GeminiProvider("m", "k").complete("p", TOY_SCHEMA)
+    assert sent["maxOutputTokens"] == 8192
+    assert sent["thinkingConfig"] == {"thinkingLevel": "minimal"}
+    assert "finishReason=STOP" in caplog.text

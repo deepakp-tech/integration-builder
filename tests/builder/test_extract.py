@@ -1,4 +1,4 @@
-"""T05 criteria 1, 2 and 5. The fake provider replays; no network."""
+"""T05 criteria 1 and 2, and extract plumbing. Accuracy (5) is a live eval: test_extract_live."""
 
 import copy
 import json
@@ -12,10 +12,9 @@ from builder.profile import SCHEMA_PATH, validate_profile
 from model.providers.fake import FakeProvider, prompt_hash
 
 from .conftest import RECORDINGS
-from .scoring import UNSCORED_SECTIONS, score
+from .scoring import score
 
 SCHEMA = json.loads(SCHEMA_PATH.read_text())
-ACCURACY_FILE = RECORDINGS.parents[2] / "evals" / "accuracy.json"
 
 
 @pytest.fixture
@@ -94,24 +93,37 @@ def test_invalid_output_fails_with_the_error(
         ex.extract(calendly_shapes)
 
 
-def test_recorded_response_accuracy_is_computed_and_written(
-    calendly_shapes, fake_env, expected_profile
+def test_extract_plumbing_with_synthetic_recording(
+    calendly_shapes, calendly_index, fake_env, expected_profile, monkeypatch
 ):
-    """A reported metric, not a threshold: see evals/accuracy.json."""
+    """Adapter call, validation, verification, checks stored beside the profile. Not accuracy."""
     fake_env(RECORDINGS)
-    result = ex.extract(calendly_shapes)
-    share, wrong, extra = score(expected_profile, result.profile)
-    report = {
-        "recording": prompt_hash(ex.build_prompt(calendly_shapes), SCHEMA),
-        "field_accuracy": round(share, 4),
-        "wrong": {key: {"expected": want, "got": got} for key, (want, got) in wrong.items()},
-        "extra": extra,
-        "unscored": list(UNSCORED_SECTIONS),
-    }
-    ACCURACY_FILE.parent.mkdir(exist_ok=True)
-    ACCURACY_FILE.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
-    written = json.loads(ACCURACY_FILE.read_text())
-    assert 0 <= written["field_accuracy"] <= 1
+    prompt = ex.build_prompt(calendly_shapes)
+    recording = json.loads((RECORDINGS / f"{prompt_hash(prompt, SCHEMA)}.json").read_text())
+    assert recording["synthetic"] is True
+    calls = []
+    real = ex.complete_structured
+    monkeypatch.setattr(ex, "complete_structured", lambda *a: calls.append(a) or real(*a))
+
+    result = ex.extract(calendly_shapes, calendly_index)
+
+    assert calls == [(prompt, SCHEMA)]
+    assert result.profile == expected_profile and "checks" not in result.profile
+    assert result.verification.verified is True
+    assert {c.kind for c in result.verification.checks} == {"path", "parameter", "jsonpath"}
+    assert all(c.ok for c in result.verification.checks)
+
+
+def test_extract_reports_unverified_output(
+    calendly_shapes, calendly_index, fake_env, tmp_path, expected_profile
+):
+    fake_env(tmp_path)
+    invented = copy.deepcopy(expected_profile)
+    invented["steps"][1]["path"] = "/organization_people"
+    FakeProvider(tmp_path).save(ex.build_prompt(calendly_shapes), SCHEMA, invented, 1, 1)
+    result = ex.extract(calendly_shapes, calendly_index)
+    assert result.verification.verified is False
+    assert [c.target for c in result.verification.checks if not c.ok][0].endswith("_people")
 
 
 def test_rate_limit_fields_are_not_scored(expected_profile):

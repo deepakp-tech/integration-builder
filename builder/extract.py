@@ -13,6 +13,8 @@ from typing import Any
 import jsonschema
 
 from builder.profile import SCHEMA_PATH, validate_profile
+from builder.spec_index import SpecIndex
+from builder.verify import VerificationResult, verify
 from model.adapter import ProviderError, SchemaInvalidOutput, Usage, complete_structured
 
 log = logging.getLogger("builder.extract")
@@ -29,6 +31,7 @@ class ExtractionError(Exception):
 class Extraction:
     profile: dict[str, Any]
     usage: Usage
+    verification: VerificationResult | None = None  # beside the profile, never inside it
 
 
 def _compact(value: Any) -> str:
@@ -49,7 +52,8 @@ def estimate_tokens(text: str) -> int:
     return math.ceil(len(text) / 3)
 
 
-def extract(shapes: dict[str, Any]) -> Extraction:
+def extract(shapes: dict[str, Any], index: SpecIndex | None = None) -> Extraction:
+    """Extract a profile; with the spec ``index``, also verify it against the spec."""
     prompt = build_prompt(shapes)
     estimated = estimate_tokens(prompt)
     log.info(_compact({"event": "extract_prompt", "estimated_tokens": estimated}))
@@ -63,4 +67,5 @@ def extract(shapes: dict[str, Any]) -> Extraction:
     except jsonschema.ValidationError as e:
         raise ExtractionError(f"invalid profile: {e.message}") from e
     log.info(_compact({"event": "extract_done", "input_tokens": usage.input_tokens}))
-    return Extraction(profile, usage)
+    verification = verify(profile, index) if index else None
+    return Extraction(profile, usage, verification)
