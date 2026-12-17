@@ -52,7 +52,7 @@ def _leaf(schema: dict[str, Any]) -> str:
     example = schema.get("example")
     if example is None and isinstance(schema.get("examples"), list) and schema["examples"]:
         example = schema["examples"][0]
-    if example is not None and not isinstance(example, (dict, list)):
+    if example is not None and not isinstance(example, dict | list):
         text += f" e.g. {_scrub(example)}"
     return text
 

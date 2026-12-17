@@ -1,0 +1,47 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/organization_memberships",
+    "query": "count=1&organization=https%3A%2F%2Fapi.calendly.com%2Forganizations%2F4c87edd5-f807-41b5-a3f0-d60c893369c1&page_token=kHccTxkFt6iGcg0NKdGnczZ-xeHU53S0"
+  },
+  "response": {
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "x-ratelimit-limit": "500",
+      "x-ratelimit-remaining": "496",
+      "x-ratelimit-reset": "60"
+    },
+    "json": {
+      "collection": [
+        {
+          "created_at": "2026-12-16T20:17:26.400376Z",
+          "organization": "https://api.calendly.com/organizations/4c87edd5-f807-41b5-a3f0-d60c893369c1",
+          "role": "owner",
+          "updated_at": "2026-12-16T20:17:26.400376Z",
+          "uri": "https://api.calendly.com/organization_memberships/204828b9-654c-4b35-bb95-06a614a564d2",
+          "user": {
+            "avatar_url": null,
+            "created_at": "2026-12-16T20:17:26.208758Z",
+            "email": "user-5a5f46fbaf@example.com",
+            "locale": "en",
+            "name": "redacted-72f1c844",
+            "scheduling_url": "redacted-b264bae1",
+            "slug": "redacted-8a63a270",
+            "time_notation": "12h",
+            "timezone": "Asia/Calcutta",
+            "updated_at": "2026-12-17T03:21:15.422816Z",
+            "uri": "https://api.calendly.com/users/221a38bf-3153-4a53-9732-e2d80fa625fc"
+          }
+        }
+      ],
+      "pagination": {
+        "count": 1,
+        "next_page": null,
+        "next_page_token": null,
+        "previous_page": "https://api.calendly.com/organization_memberships?count=1&organization=https%3A%2F%2Fapi.calendly.com%2Forganizations%2F4c87edd5-f807-41b5-a3f0-d60c893369c1&page_token=CwoPvn4MQ8u7A9qK_4BlWYgfuy9jzqId",
+        "previous_page_token": "CwoPvn4MQ8u7A9qK_4BlWYgfuy9jzqId"
+      }
+    },
+    "status": 200
+  }
+}

@@ -1,0 +1,26 @@
+{
+  "request": {
+    "method": "GET",
+    "path": "/scheduled_events",
+    "query": "count=1&max_start_time=2026-12-17T03%3A41%3A51Z&min_start_time=2026-11-17T03%3A41%3A51Z&organization=https%3A%2F%2Fapi.calendly.com%2Forganizations%2F4c87edd5-f807-41b5-a3f0-d60c893369c1&status=active"
+  },
+  "response": {
+    "headers": {
+      "content-type": "application/json; charset=utf-8",
+      "x-ratelimit-limit": "500",
+      "x-ratelimit-remaining": "494",
+      "x-ratelimit-reset": "60"
+    },
+    "json": {
+      "collection": [],
+      "pagination": {
+        "count": 0,
+        "next_page": null,
+        "next_page_token": null,
+        "previous_page": null,
+        "previous_page_token": null
+      }
+    },
+    "status": 200
+  }
+}

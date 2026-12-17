@@ -1,0 +1,23 @@
+{
+  "window": [
+    "2026-11-17T03:41:51Z",
+    "2026-12-17T03:41:51Z"
+  ],
+  "page_size": 1,
+  "requests": 6,
+  "state": "PUBLISHED",
+  "entity_results": {
+    "members": "verified",
+    "invitations": "verified",
+    "scheduled_events": "unverified"
+  },
+  "reset_header": {
+    "header": "X-RateLimit-Reset",
+    "value": "60",
+    "format": "seconds_until_reset",
+    "formats_seen": [
+      "seconds_until_reset"
+    ],
+    "responses_with_header": 6
+  }
+}
