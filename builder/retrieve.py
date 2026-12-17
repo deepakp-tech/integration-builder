@@ -70,14 +70,8 @@ def retrieve(index: SpecIndex) -> Retrieved:
     if len(ops) < MIN_OPERATIONS:
         raise RetrievalError(f"found only {len(ops)} relevant operations")
 
-    declared = index.security_schemes()
-    used = {
-        name
-        for op in ops
-        for requirement in op.definition.get("security", index.doc.get("security", []))
-        for name in requirement
-    }
-    schemes = {k: v for k, v in declared.items() if not used or k in used}
+    # Every declared scheme: a token type the operations don't list (e.g. a PAT) still matters.
+    schemes = dict(index.security_schemes())
 
     schemas: dict[str, Any] = {}
     for op in ops:

@@ -13,6 +13,21 @@ from model.adapter import ProviderError
 BASE = "https://generativelanguage.googleapis.com/v1beta/models"
 
 
+def _finish_reason(data: Any) -> str:
+    """Why Gemini stopped: reason codes and token counts only, never response text."""
+    if not isinstance(data, dict):
+        return "body is not JSON"
+    candidates = data.get("candidates") or [{}]
+    parts = [f"finishReason={candidates[0].get('finishReason', 'none')}"]
+    if block := data.get("promptFeedback", {}).get("blockReason"):
+        parts.append(f"blockReason={block}")
+    usage = data.get("usageMetadata", {})
+    for key in ("candidatesTokenCount", "thoughtsTokenCount"):
+        if key in usage:
+            parts.append(f"{key}={usage[key]}")
+    return ", ".join(parts)
+
+
 class GeminiProvider:
     name = "gemini"
 
@@ -41,11 +56,14 @@ class GeminiProvider:
             raise ProviderError(f"gemini request failed: {type(e).__name__}") from None
         if r.status_code != 200:
             raise ProviderError(f"gemini returned HTTP {r.status_code}")
+        data: Any = None
         try:
             data = r.json()
             text = "".join(p.get("text", "") for p in data["candidates"][0]["content"]["parts"])
             obj = json.loads(text)
         except (KeyError, IndexError, ValueError) as e:
-            raise ProviderError(f"gemini response not parseable: {type(e).__name__}") from None
+            raise ProviderError(
+                f"gemini response not parseable: {type(e).__name__} ({_finish_reason(data)})"
+            ) from None
         usage = data.get("usageMetadata", {})
         return obj, usage.get("promptTokenCount", 0), usage.get("candidatesTokenCount", 0)

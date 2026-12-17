@@ -68,3 +68,7 @@ def test_write_methods_never_retrieved():
         },
     }
     assert {op.method for op in retrieve(SpecIndex(spec)).operations} == {"GET"}
+
+
+def test_every_declared_security_scheme_is_kept(index):
+    assert set(retrieve(index).security_schemes) == {"oauth2", "personal_access_token"}

@@ -296,3 +296,29 @@ def test_gemini_sends_schema_with_defs_and_refs_intact(monkeypatch):
     assert config["responseJsonSchema"] == schema
     assert "responseSchema" not in config
     assert config["responseMimeType"] == "application/json"
+
+
+@pytest.mark.parametrize(
+    "body,expected",
+    [
+        (
+            {
+                "candidates": [{"finishReason": "MAX_TOKENS", "content": {}}],
+                "usageMetadata": {"thoughtsTokenCount": 65000},
+            },
+            "finishReason=MAX_TOKENS, thoughtsTokenCount=65000",
+        ),
+        ({"promptFeedback": {"blockReason": "SAFETY"}}, "blockReason=SAFETY"),
+        (
+            {"candidates": [{"finishReason": "STOP", "content": {"parts": [{"text": "secret{"}]}}]},
+            "finishReason=STOP",
+        ),
+    ],
+)
+def test_gemini_error_names_the_finish_reason(monkeypatch, body, expected):
+    from model.providers import gemini
+
+    monkeypatch.setattr(gemini.httpx, "post", lambda url, **kw: httpx.Response(200, json=body))
+    with pytest.raises(ProviderError, match=expected) as e:
+        gemini.GeminiProvider("m", "k").complete("p", TOY_SCHEMA)
+    assert "secret" not in str(e.value)

@@ -10,6 +10,11 @@ import re
 _REF = re.compile(r"\{([A-Za-z_]\w*)((?:\.[A-Za-z_]\w*)*)\}")
 
 
+# Not scored: OpenAPI specs don't name rate-limit headers (Calendly's doesn't), so the model
+# can't know them from the shapes it is given.
+UNSCORED_SECTIONS = ("rate_limit",)
+
+
 def _norm_path(path):
     return re.sub(r"\{[^}]*\}", "{}", path)
 
@@ -64,7 +69,11 @@ def _fields(profile, ids):
             base = f"map.{model}.{step_id(row['step'])}.{row['target']}"
             out[f"{base}.source"] = row.get("source")
             out[f"{base}.transform"] = row["transform"]
-    return {k: json.dumps(v, sort_keys=True) for k, v in out.items()}
+    return {
+        k: json.dumps(v, sort_keys=True)
+        for k, v in out.items()
+        if k.split(".")[0] not in UNSCORED_SECTIONS
+    }
 
 
 def score(expected, actual):

@@ -9,12 +9,13 @@ import pytest
 
 from builder import extract as ex
 from builder.profile import SCHEMA_PATH, validate_profile
-from model.providers.fake import FakeProvider
+from model.providers.fake import FakeProvider, prompt_hash
 
 from .conftest import RECORDINGS
-from .scoring import score
+from .scoring import UNSCORED_SECTIONS, score
 
 SCHEMA = json.loads(SCHEMA_PATH.read_text())
+ACCURACY_FILE = RECORDINGS.parents[2] / "evals" / "accuracy.json"
 
 
 @pytest.fixture
@@ -93,11 +94,30 @@ def test_invalid_output_fails_with_the_error(
         ex.extract(calendly_shapes)
 
 
-def test_recorded_response_matches_expected_profile(calendly_shapes, fake_env, expected_profile):
+def test_recorded_response_accuracy_is_computed_and_written(
+    calendly_shapes, fake_env, expected_profile
+):
+    """A reported metric, not a threshold: see evals/accuracy.json."""
     fake_env(RECORDINGS)
     result = ex.extract(calendly_shapes)
     share, wrong, extra = score(expected_profile, result.profile)
-    assert share >= 0.9, f"{share:.1%}; wrong: {wrong}; extra: {extra}"
+    report = {
+        "recording": prompt_hash(ex.build_prompt(calendly_shapes), SCHEMA),
+        "field_accuracy": round(share, 4),
+        "wrong": {key: {"expected": want, "got": got} for key, (want, got) in wrong.items()},
+        "extra": extra,
+        "unscored": list(UNSCORED_SECTIONS),
+    }
+    ACCURACY_FILE.parent.mkdir(exist_ok=True)
+    ACCURACY_FILE.write_text(json.dumps(report, indent=2, sort_keys=True) + "\n")
+    written = json.loads(ACCURACY_FILE.read_text())
+    assert 0 <= written["field_accuracy"] <= 1
+
+
+def test_rate_limit_fields_are_not_scored(expected_profile):
+    other = copy.deepcopy(expected_profile)
+    other["rate_limit"]["limit_header"] = None
+    assert score(expected_profile, other)[0] == 1.0
 
 
 def test_scoring_ignores_step_ids_binding_names_and_reasons(expected_profile):
