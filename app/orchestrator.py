@@ -10,7 +10,7 @@ vendor traffic is the connection test (``/users/me`` and the caller's own member
 ``connection_test``); the test run comes after plan approval. Both go through the egress guard,
 with the token held in memory for this job only. A test run that would publish is then replayed
 from its recordings through the fault suite (no vendor calls). FAILED and NEEDS_SPEC jobs write
-``trace.json``. Budgets: steps and model cost.
+``trace.json``, as do jobs a data check holds. Budgets: steps and model cost.
 """
 
 import json
@@ -30,6 +30,7 @@ import httpx
 
 from app.approvals import count_check, parse_expected, record_approval, valid_approvals
 from app.connection import check_token, connection_profile
+from app.hold import hold_reasons
 from app.people import invitation_steps, member_steps
 from app.progress import watch_reads
 from app.states import TERMINAL, JobState, check_transition
@@ -939,13 +940,13 @@ class Orchestrator:
             )
             return
         if out.state in ("HELD_FOR_REVIEW", "QUARANTINED"):
-            self._update(
+            self._transition(
                 job_id,
-                failure_json=json.dumps(
-                    {"outcome": out.state, "checks": [c.__dict__ for c in out.checks if not c.ok]}
-                ),
+                S.HELD_FOR_REVIEW,
+                state_reason="data_check_failed",
+                failure_json=json.dumps({"outcome": out.state, "reasons": hold_reasons(out)}),
             )
-            self._transition(job_id, S.HELD_FOR_REVIEW)
+            self._write_trace(job_id)
             return
         if out.state != "PUBLISHED" or out.result is None or out.mapped is None:
             err = out.error
@@ -1248,8 +1249,11 @@ class Orchestrator:
             "SELECT kind, content_hash, approved_at FROM approvals WHERE job_id = ? ORDER BY id",
             (job_id,),
         ).fetchall()
+        failure = json.loads(row["failure_json"] or "{}")
+        held = row["state"] == S.HELD_FOR_REVIEW
         return {
             "job": self.get_job(job_id),
+            "hold": failure.get("reasons") if held else None,
             "steps": [
                 {k: s[k] for k in ("seq", "name", "status", "started_at", "ended_at")}
                 for s in steps
@@ -1266,7 +1270,7 @@ class Orchestrator:
     def trace(self, job_id: str) -> dict[str, Any]:
         row = self._row(job_id)
         path = self.deps.data_dir / "traces" / f"{job_id}.json"
-        traced = (S.FAILED, S.NEEDS_SPEC, S.NEEDS_REVIEW)
+        traced = (S.FAILED, S.NEEDS_SPEC, S.NEEDS_REVIEW, S.HELD_FOR_REVIEW)
         if row["state"] not in traced or not path.exists():
             raise NoTrace("There is no trace for this build.")
         return json.loads(path.read_text())

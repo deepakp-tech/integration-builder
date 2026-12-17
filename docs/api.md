@@ -338,11 +338,18 @@ Job detail for engineers and curious admins. Technical fields are allowed here. 
 every connection test (`tag` `"connection_test"`) and then the latest test run (`"test_run"`);
 fault-suite replays are not vendor requests and are not listed.
 
+`hold` is `null` unless a data check held the job (`HELD_FOR_REVIEW`). Then it lists why, one entry
+per check and entity: `{ "check": "required_field", "entity": "invitations", "message": "Some
+invitations records are missing the field $.uri (needed for source_user_id)." }`. `check` is
+`required_field`, `provenance`, `pagination`, `counts` or `entity_results`. Messages hold field
+paths, never record values. The admin screen shows only the job's `message` and `next_step`; `hold`
+belongs in Technical details.
+
 Response `200`:
 
 ```json
 {
-  "job": { "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "steps": [], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
+  "hold": null, "job": { "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "steps": [], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
   "steps": [ { "seq": 1, "name": "ingest", "status": "done", "started_at": "2026-12-17T09:00:00Z", "ended_at": "2026-12-17T09:00:20Z" } ],
   "requests": [ { "at": "2026-12-17T09:12:01Z", "allowed": true, "tag": "test_run", "reason": "Read-only request to Calendly.", "technical": { "method": "GET", "path": "/organization_memberships", "status": 200 } } ],
   "config": { "result": "supported" },
@@ -355,7 +362,7 @@ Response `200`:
 
 ### `GET /jobs/{id}/trace`
 
-Download the escalation trace (`trace.json`). It exists for `FAILED`, `NEEDS_SPEC` and `NEEDS_REVIEW` jobs and
+Download the escalation trace (`trace.json`). It exists for `FAILED`, `NEEDS_SPEC`, `NEEDS_REVIEW` jobs, and for `HELD_FOR_REVIEW` jobs held by a data check, and
 holds no tokens or record values. `404` with `error.code` `"no_trace"` otherwise.
 
 Response `200` (`application/json`, `Content-Disposition: attachment`):
@@ -368,7 +375,7 @@ For `NEEDS_REVIEW`, `reason` is `unverified_config` and `failure` holds `failed_
 the repair attempt did (`repair`).
 
 `reason` is one of `no_spec_found`, `budget_exceeded` (`failure.budget` is `cost` or `steps`),
-`profiling_failed`, `unverified_config`, `test_failed`, `plan_rejected`, `results_rejected`.
+`profiling_failed`, `unverified_config`, `data_check_failed` (`failure.reasons`, as `hold` above), `test_failed`, `plan_rejected`, `results_rejected`.
 `requests` lists method, path and status of each vendor request; `config` is the config at the
 time (or `null`).
 

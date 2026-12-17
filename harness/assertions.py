@@ -32,7 +32,8 @@ DOCUMENTED_FILTERS = ("duplicate_source_user_id",)
 class Check:
     name: str
     ok: bool
-    detail: str = ""
+    detail: str = ""  # may quote record values: keep it out of reports and traces
+    entities: tuple[str, ...] = ()  # step ids (or "people"/"usage") the failure is about
 
 
 @dataclass
@@ -83,6 +84,12 @@ def _latest_ok(exchanges: Iterable[Exchange]) -> list[Exchange]:
     return [e for e in by_url.values() if e.status == 200 and e.body is not None]
 
 
+def _about(problems: list[str]) -> tuple[str, ...]:
+    """The subjects of "<subject>: <what>" problems."""
+    names = [p.split(":", 1)[0] for p in problems if ":" in p]
+    return tuple(dict.fromkeys("people" if n == "users" else n for n in names))
+
+
 # --- checks ------------------------------------------------------------------------------
 
 
@@ -91,21 +98,31 @@ def check_provenance(mapped: MappedResult, exchanges: list[Exchange]) -> Check:
         json.dumps(e.body, ensure_ascii=False) for e in exchanges if e.body is not None
     ).lower()
     missing: list[str] = []
+    about: list[str] = []
     for u in mapped.users:
         if u.source_user_id.lower() not in text:
             missing.append(f"source_user_id {u.source_user_id}")
         if u.email and u.email.lower() not in text:
             missing.append(f"email {u.email}")
+    if missing:
+        about.append("people")
     for m in mapped.usage:
         if m.user_ref.lower() not in text:
             missing.append(f"user_ref {m.user_ref}")
-    return Check("provenance", not missing, "; ".join(missing) or "every ID and email recorded")
+            about.append("usage")
+    return Check(
+        "provenance",
+        not missing,
+        "; ".join(missing) or "every ID and email recorded",
+        tuple(dict.fromkeys(about)),
+    )
 
 
 def check_pagination(profile: dict[str, Any], exchanges: list[Exchange]) -> Check:
     next_path = profile["pagination"]["next"]
     requested = {(e.path, e.query) for e in exchanges}
     unfollowed: list[str] = []
+    about: list[str] = []
     for e in _latest_ok(exchanges):
         step = step_for(profile, e)
         if step is None or not step["paginate"]:
@@ -116,8 +133,12 @@ def check_pagination(profile: dict[str, Any], exchanges: list[Exchange]) -> Chec
         link = urlsplit(str(found[0]))
         if (link.path, canonical_query(link.query)) not in requested:
             unfollowed.append(f"{link.path}?{link.query}")
+            about.append(step["id"])
     return Check(
-        "pagination", not unfollowed, "; ".join(unfollowed) or "every next page was followed"
+        "pagination",
+        not unfollowed,
+        "; ".join(unfollowed) or "every next page was followed",
+        tuple(dict.fromkeys(about)),
     )
 
 
@@ -144,7 +165,7 @@ def check_counts(
             problems.append(f"{step_id}: {n} seen in bodies, {len(records)} kept by the run")
     if mapped.run_quarantined:
         problems.append("run quarantined: mapped counts are not comparable")
-        return Check("counts", False, "; ".join(problems))
+        return Check("counts", False, "; ".join(problems), _about(problems))
 
     def sources(model: str) -> list[str]:
         out = []
@@ -176,7 +197,12 @@ def check_counts(
         quarantined = mapped.quarantined["UsageMetric"]
         if (quarantined == 0 and out != refs) or out > refs:
             problems.append(f"usage: {refs} user refs seen, {out} counted")
-    return Check("counts", not problems, "; ".join(problems) or "records out = seen - filters")
+    return Check(
+        "counts",
+        not problems,
+        "; ".join(problems) or "records out = seen - filters",
+        _about(problems),
+    )
 
 
 def check_entity_results(
@@ -201,7 +227,12 @@ def check_entity_results(
             problems.append(f"{step_id}: unverified but the recordings disagree")
         elif label == EntityResult.failed and not mine:
             problems.append(f"{step_id}: failed but never requested")
-    return Check("entity_results", not problems, "; ".join(problems) or "labels match recordings")
+    return Check(
+        "entity_results",
+        not problems,
+        "; ".join(problems) or "labels match recordings",
+        _about(problems),
+    )
 
 
 def check_all(
