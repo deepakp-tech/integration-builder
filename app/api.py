@@ -26,6 +26,7 @@ from app.orchestrator import (
 from app.states import IllegalTransition, JobState
 from app.store import connect, init_db
 from app.tokens import TokenStore
+from app.ui import UI_DIR, mount_ui
 
 log = logging.getLogger("app.api")
 
@@ -57,7 +58,7 @@ def _error(status: int, code: str, message: str, details: dict[str, Any] | None 
     return JSONResponse(status_code=status, content=body)
 
 
-def create_app(orch: Orchestrator) -> FastAPI:
+def create_app(orch: Orchestrator, ui_dir: Path | None = None) -> FastAPI:
     app = FastAPI(title="AI Integration Builder")
     api = APIRouter(prefix="/api")
 
@@ -144,6 +145,8 @@ def create_app(orch: Orchestrator) -> FastAPI:
         )
 
     app.include_router(api)
+    if ui_dir is not None:
+        mount_ui(app, ui_dir)
     return app
 
 
@@ -157,4 +160,4 @@ def app_factory() -> FastAPI:
         vendor_client=recording_vendor_client,
         data_dir=data_dir,
     )
-    return create_app(Orchestrator(conn, deps, TokenStore()))
+    return create_app(Orchestrator(conn, deps, TokenStore()), ui_dir=UI_DIR)
