@@ -185,6 +185,19 @@ other apps or when the job's `docs_url` is not on `calendly.com`. Connection tes
 5: after that the server answers `429` with `error.code` `"too_many_connection_tests"` and a plain
 `message`, and sends nothing.
 
+### `POST /jobs/{id}/safety-demo`
+
+Show the safety layer refusing a write. The server asks the egress guard to send a `POST` to the
+job's confirmed host; the guard blocks it and the request is never sent (the guard used holds no
+token and cannot reach the network). `409` `"not_ready"` until the job has a plan. Nothing about the
+job changes.
+
+Response `200`:
+
+```json
+{ "at": "2026-12-17T09:12:01Z", "allowed": false, "sent": false, "reason": "Blocked: only read requests may reach Calendly.", "technical": { "method": "POST", "host": "api.calendly.com", "path": "/organization_memberships", "rule": "method_not_allowed" } }
+```
+
 ### `GET /jobs/{id}/plan`
 
 The plain-language plan for Approval 1. `409` with `error.code` `"not_ready"` before

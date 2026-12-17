@@ -110,6 +110,10 @@ def create_app(orch: Orchestrator, ui_dir: Path | None = None) -> FastAPI:
     def connection_test(job_id: str) -> dict[str, Any]:
         return orch.connection_test(job_id)
 
+    @api.post("/jobs/{job_id}/safety-demo")
+    def safety_demo(job_id: str) -> dict[str, Any]:
+        return orch.safety_demo(job_id)
+
     @api.get("/jobs/{job_id}/plan")
     def plan(job_id: str) -> dict[str, Any]:
         return orch.plan(job_id)

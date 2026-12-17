@@ -42,7 +42,7 @@ from builder.retrieve import RetrievalError, retrieve
 from builder.shapes import build_shapes
 from builder.spec_index import SpecError, SpecIndex
 from ce_runtime.client import Client
-from ce_runtime.egress import EgressTransport
+from ce_runtime.egress import EgressBlocked, EgressTransport
 from ce_runtime.jsonpath import find
 from ce_runtime.steps import fallback_targets
 from ce_runtime.transforms import TransformError, apply
@@ -809,6 +809,41 @@ class Orchestrator:
             "next_step": next_step,
             "technical": res.technical,
         }
+
+    # --- public: safety demo ------------------------------------------------------------
+
+    def safety_demo(self, job_id: str) -> dict[str, Any]:
+        """Try to write to the confirmed host and report the guard's refusal. The guard is built
+        in replay mode, which holds no token and has no way to the network, so even a broken
+        method check could not send this."""
+        row = self._row(job_id)
+        profile = self._config(job_id)
+        if profile is None:
+            raise NotReady("The safety layer can be shown once the plan is ready.")
+        path = next(
+            (s["path"] for s in profile["steps"] if not s["bind_as"] and "{" not in s["path"]), "/"
+        )
+        url = httpx.URL(profile["base_url"].rstrip("/") + path)
+        guard = EgressTransport(
+            profile["base_url"], mode="replay", recordings_dir=self._job_dir(job_id) / "none"
+        )
+        try:
+            guard.handle_request(httpx.Request("POST", url))
+        except EgressBlocked as e:
+            app = _display_name(row["app_name"])
+            return {
+                "at": _now(),
+                "allowed": False,
+                "sent": False,
+                "reason": f"Blocked: only read requests may reach {app}.",
+                "technical": {
+                    "method": "POST",
+                    "host": url.host,
+                    "path": url.path,
+                    "rule": e.reason,
+                },
+            }
+        raise RuntimeError("the egress guard let a POST through")
 
     # --- public: token ------------------------------------------------------------------
 
