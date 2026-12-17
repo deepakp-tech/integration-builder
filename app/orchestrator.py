@@ -1,8 +1,11 @@
 """Synchronous build-job runner: ingest → profile → verify → Approval 1 → test → Approval 2.
 
-Every stage is a row in ``steps`` with a plain-language label. The vendor is reached only after
-plan approval, through the egress guard, with the token held in memory for this job only. FAILED
-and NEEDS_SPEC jobs write ``trace.json``. Budgets: steps and model cost.
+Every stage is a row in ``steps`` with a plain-language label. Before plan approval the only
+vendor traffic is the connection test (``/users/me`` and the caller's own membership, tagged
+``connection_test``); the test run comes after plan approval. Both go through the egress guard,
+with the token held in memory for this job only. A test run that would publish is then replayed
+from its recordings through the fault suite (no vendor calls). FAILED and NEEDS_SPEC jobs write
+``trace.json``. Budgets: steps and model cost.
 """
 
 import json
@@ -21,6 +24,8 @@ from typing import Any
 import httpx
 
 from app.approvals import count_check, parse_expected, record_approval, valid_approvals
+from app.connection import check_token
+from app.people import invitation_steps, member_steps
 from app.states import TERMINAL, JobState, check_transition
 from app.tokens import InvalidTokenFormat, TokenStore
 from builder.discover import NEEDS_SPEC_MESSAGE, NeedsSpec, discover
@@ -30,11 +35,13 @@ from builder.retrieve import RetrievalError, retrieve
 from builder.shapes import build_shapes
 from builder.spec_index import SpecError, SpecIndex
 from ce_runtime.client import Client
+from ce_runtime.egress import EgressTransport
 from ce_runtime.jsonpath import find
 from ce_runtime.steps import fallback_targets
 from ce_runtime.transforms import TransformError, apply
 from harness.assertions import JobOutcome, run_job
 from harness.record import Pseudonymizer, with_page_size
+from harness.suite import run_fault_suite
 from schema import Coverage, EntityResult, TokenRole, stable_id
 
 log = logging.getLogger("app.orchestrator")
@@ -160,7 +167,9 @@ LABELS = {
     "profiling": "Working out how to read people and activity",
     "verifying": "Checking the plan against the API description",
     "rendering": "Preparing the connector",
+    "connection_test": "Checking the token with {app}",
     "testing": "Running a small test against {app}",
+    "fault_suite": "Checking how the connector copes when {app} misbehaves",
     "publishing": "Publishing the results",
 }
 
@@ -182,6 +191,18 @@ def _mask(value: Any) -> Any:
 
 def _humanize(step_id: str) -> str:
     return step_id.replace("_", " ").capitalize()
+
+
+def _egress(client: Client) -> EgressTransport | None:
+    t: Any = client.transport
+    while t is not None and not isinstance(t, EgressTransport):
+        t = getattr(t, "inner", None)
+    return t
+
+
+def _tag(client: Client, tag: str) -> None:
+    if hasattr(client.transport, "tag"):
+        client.transport.tag = tag  # type: ignore[union-attr]
 
 
 def _join(words: list[str]) -> str:
@@ -298,12 +319,20 @@ class Orchestrator:
         ]
 
     def _requests(self, job_id: str) -> list[dict[str, Any]]:
-        row = self.conn.execute(
-            "SELECT detail_json FROM steps WHERE job_id = ? AND name = 'testing'"
-            " ORDER BY seq DESC LIMIT 1",
+        """Vendor requests: every connection test, then the latest test run, each with a tag."""
+        rows = self.conn.execute(
+            "SELECT name, seq, started_at, detail_json FROM steps WHERE job_id = ?"
+            " AND name IN ('connection_test', 'testing') ORDER BY seq",
             (job_id,),
-        ).fetchone()
-        return json.loads(row["detail_json"]).get("requests", []) if row else []
+        ).fetchall()
+        last_test = max((r["seq"] for r in rows if r["name"] == "testing"), default=None)
+        out = []
+        for r in rows:
+            if r["name"] == "testing" and r["seq"] != last_test:
+                continue
+            for q in json.loads(r["detail_json"]).get("requests", []):
+                out.append({"at": r["started_at"], **q})
+        return out
 
     def _usage(self, job_id: str) -> dict[str, Any]:
         r = self._row(job_id)
@@ -516,6 +545,86 @@ class Orchestrator:
             "job_state": S.TESTING.value,
         }
 
+    # --- public: connection test ------------------------------------------------------
+
+    @_locked
+    def connection_test(self, job_id: str) -> dict[str, Any]:
+        """Check the token with the vendor: allowed before plan approval, two GETs only."""
+        row = self._row(job_id)
+        profile = self._config(job_id)
+        early = (S.NEW, S.INGESTING, S.PROFILING, S.VERIFYING)
+        if profile is None or row["code"] is None or row["state"] in early:
+            raise NotReady("The connection can be tested once the plan is ready.")
+        if JobState(row["state"]) in TERMINAL:
+            raise NotReady("This build has finished.")
+        app = row["app_name"]
+        token = self.tokens.get(job_id)
+        if token is None:
+            return {
+                "ok": False,
+                "token_role": None,
+                "message": "Add a token first.",
+                "next_step": "Add a token to test the connection.",
+                "technical": None,
+            }
+        try:
+            with self._step(job_id, "connection_test") as d:
+                client = self.deps.vendor_client(
+                    profile["base_url"], token, self._job_dir(job_id) / "connection_test"
+                )
+                del token
+                _tag(client, "connection_test")
+                res = check_token(profile, client)
+                d["requests"] = [
+                    {
+                        "allowed": True,
+                        "tag": "connection_test",
+                        "reason": f"Read-only check of the token with {app}.",
+                        "technical": t,
+                    }
+                    for t in res.requests
+                ]
+                d["outcome"] = res.outcome
+                if res.token_role is None:
+                    d["_status"] = "failed"
+        except BudgetExceeded as e:
+            self._fail(job_id, "budget_exceeded", {"budget": e.budget, **e.details})
+            return {
+                "ok": False,
+                "token_role": None,
+                "message": FAIL_COPY["budget_exceeded:steps"],
+                "next_step": "A CloudEagle engineer will look at it using the saved trace.",
+                "technical": None,
+            }
+        copy = {
+            "admin": (
+                f"Connected as an {app} admin, so the test can read everyone.",
+                "Continue to review the plan.",
+            ),
+            "user": (
+                f"Connected, but as a regular {app} user, so results will be partial.",
+                "For full results, add a token from an admin account.",
+            ),
+            "rejected": (f"{app} didn't accept this token.", "Add a new token."),
+            "unknown": (
+                f"We couldn't confirm what this token can read in {app}.",
+                "Try again, or continue: the test run checks it again.",
+            ),
+        }
+        message, next_step = copy[res.outcome]
+        if res.outcome == "rejected":
+            self.tokens.drop(job_id)
+            self._update(job_id, token_status="rejected")
+        elif res.token_role is not None:
+            self._update(job_id, token_status="connected", token_role=res.token_role.value)
+        return {
+            "ok": res.token_role is not None,
+            "token_role": res.token_role.value if res.token_role else None,
+            "message": message,
+            "next_step": next_step,
+            "technical": res.technical,
+        }
+
     # --- public: token ------------------------------------------------------------------
 
     @_locked
@@ -557,6 +666,7 @@ class Orchestrator:
             with self._step(job_id, "testing") as d:
                 client = self.deps.vendor_client(profile["base_url"], token, self._job_dir(job_id))
                 del token
+                _tag(client, "test_run")
                 out = run_job(
                     with_page_size(profile),
                     client,
@@ -572,6 +682,7 @@ class Orchestrator:
                 d["requests"] = [
                     {
                         "allowed": True,
+                        "tag": e.tag or "test_run",
                         "reason": f"Read-only request to {row['app_name']}.",
                         "technical": {"method": e.method, "path": e.path, "status": e.status},
                     }
@@ -580,15 +691,36 @@ class Orchestrator:
                 d["outcome"] = out.state
                 if out.state != "PUBLISHED":
                     d["_status"] = "failed"
+            faults: list[dict[str, Any]] = []
+            if out.state == "PUBLISHED" and out.result is not None:
+                with self._step(job_id, "fault_suite") as d:
+                    egress = _egress(client)
+                    faults = run_fault_suite(
+                        with_page_size(profile),
+                        profile["base_url"],
+                        egress.recordings_dir if egress else None,
+                        out,
+                        list(exchanges),
+                        window=out.result.window,
+                        app=row["app_name"],
+                        rng=self.deps.rng,
+                    )
+                    d["results"] = {f["name"]: f["result"] for f in faults}
         except BudgetExceeded as e:
             self._fail(job_id, "budget_exceeded", {"budget": e.budget, **e.details})
             return
         except Exception as e:  # anything unexpected: fail with a trace, never publish
             self._fail(job_id, "test_failed", {"error": type(e).__name__, "message": str(e)})
             return
-        self._after_test(job_id, profile, out)
+        self._after_test(job_id, profile, out, faults)
 
-    def _after_test(self, job_id: str, profile: dict[str, Any], out: JobOutcome) -> None:
+    def _after_test(
+        self,
+        job_id: str,
+        profile: dict[str, Any],
+        out: JobOutcome,
+        faults: list[dict[str, Any]],
+    ) -> None:
         app = self._row(job_id)["app_name"]
         if out.state == "PAUSED_AUTH":
             self.tokens.drop(job_id)
@@ -629,7 +761,7 @@ class Orchestrator:
                 },
             )
             return
-        results = self._results(job_id, profile, out)
+        results = self._results(job_id, profile, out, faults)
         self._job_dir(job_id).mkdir(parents=True, exist_ok=True)
         (self._job_dir(job_id) / "dataset.json").write_text(
             json.dumps(
@@ -643,7 +775,7 @@ class Orchestrator:
         self._update(
             job_id,
             token_role=results["run_metadata"]["token_role"],
-            results_json=json.dumps({k: v for k, v in results.items() if k != "users_total"}),
+            results_json=json.dumps(results),
         )
         self._transition(job_id, S.AWAITING_RESULTS_APPROVAL)
 
@@ -662,7 +794,35 @@ class Orchestrator:
                 return TokenRole.admin
         return TokenRole.user
 
-    def _results(self, job_id: str, profile: dict[str, Any], out: JobOutcome) -> dict[str, Any]:
+    def _people(self, profile: dict[str, Any], out: JobOutcome) -> dict[str, int | None]:
+        """Members and pending invitations, counted separately. Unknown stays None, never 0."""
+        assert out.mapped is not None
+        owners = fallback_targets(profile)
+        paths = {s["id"]: s["path"] for s in profile["steps"]}
+
+        def count(steps: list[str]) -> int | None:
+            if not steps:
+                return None  # this app lists no such people: unknown, not zero
+            for step in steps:
+                label = out.entity_results.get(step) or out.entity_results.get(owners.get(step, ""))
+                if label is None or label in (EntityResult.forbidden, EntityResult.failed):
+                    return None
+            sources = {paths[s] for s in steps}
+            sources |= {paths[f] for f, owner in owners.items() if owner in steps}
+            return sum(1 for u in out.mapped.users if u.provenance.endpoint in sources)
+
+        return {
+            "members": count(member_steps(profile)),
+            "pending_invitations": count(invitation_steps(profile)),
+        }
+
+    def _results(
+        self,
+        job_id: str,
+        profile: dict[str, Any],
+        out: JobOutcome,
+        faults: list[dict[str, Any]],
+    ) -> dict[str, Any]:
         assert out.result is not None and out.mapped is not None
         role = self._token_role(profile, out)
         coverage = out.result.coverage
@@ -701,11 +861,11 @@ class Orchestrator:
             "content_hash": self._row(job_id)["content_hash"],
             "run_metadata": run_metadata,
             "counts": counts,
+            "people": self._people(profile, out),
             "preview": self._preview(profile, out),
             "mappings": mappings,
             "checks": [{"name": c.name, "passed": c.ok, "message": c.detail} for c in out.checks],
-            "faults": [],
-            "users_total": out.users_total,
+            "faults": faults,
         }
 
     def _preview(self, profile: dict[str, Any], out: JobOutcome) -> list[dict[str, Any]]:
@@ -750,18 +910,6 @@ class Orchestrator:
             raise NotReady("The test results aren't ready yet.")
         return json.loads(row["results_json"])
 
-    def _users_total(self, job_id: str) -> int | None:
-        path = self._job_dir(job_id) / "dataset.json"
-        res = json.loads(self._row(job_id)["results_json"])
-        labels = res["run_metadata"]["entity_results"]
-        profile = self._config(job_id) or {}
-        owners = fallback_targets(profile)
-        for step in {m["step"] for m in profile.get("mappings", {}).get("User", [])}:
-            label = labels.get(step) or labels.get(owners.get(step, ""))
-            if label is None or label in (EntityResult.forbidden, EntityResult.failed):
-                return None
-        return len(json.loads(path.read_text())["users"])
-
     @_locked
     def approve_results(
         self,
@@ -794,13 +942,13 @@ class Orchestrator:
             expected = parse_expected(expected_count)
         except ValueError as e:
             raise BadRequest(f"expected_count: {e}") from None
-        actual = self._users_total(job_id)
+        actual = json.loads(row["results_json"])["people"]["members"]  # members only
         check = count_check(actual, expected)
         ack = (acknowledgment or "").strip() or None
         if check == "mismatch":
             if ack is None:
                 raise CountMismatch(
-                    "The number of people found is far from what you expected. Tell us why to"
+                    "The number of members found is far from what you expected. Tell us why to"
                     " approve anyway.",
                     {"actual": actual, "expected": expected.to_dict()},
                 )
@@ -882,8 +1030,6 @@ class Orchestrator:
     def detail(self, job_id: str) -> dict[str, Any]:
         row = self._row(job_id)
         steps = self._steps(job_id)
-        testing = next((s for s in reversed(steps) if s["name"] == "testing"), None)
-        at = testing["started_at"] if testing else None
         approvals = self.conn.execute(
             "SELECT kind, content_hash, approved_at FROM approvals WHERE job_id = ? ORDER BY id",
             (job_id,),
@@ -894,7 +1040,7 @@ class Orchestrator:
                 {k: s[k] for k in ("seq", "name", "status", "started_at", "ended_at")}
                 for s in steps
             ],
-            "requests": [{"at": at, **q} for q in self._requests(job_id)],
+            "requests": self._requests(job_id),
             "config": self._config(job_id),
             "code": row["code"],
             "content_hash": row["content_hash"],

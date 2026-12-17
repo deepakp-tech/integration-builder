@@ -8,20 +8,25 @@ from app.orchestrator import CountMismatch, HashMismatch, NotReady
 from app.states import IllegalTransition
 from tests.app.conftest import to_plan
 
-EXACT_5 = {"kind": "exact", "value": 5}
+EXACT_3 = {"kind": "exact", "value": 3}  # the synthetic organization has 3 members
 
 
-def test_no_vendor_request_before_plan_approval(orch, vendor_factory):
+def test_before_plan_approval_every_vendor_request_is_a_connection_test(orch, vendor_factory):
     job = to_plan(orch)
     assert orch.get_job(job)["state"] == "AWAITING_PLAN_APPROVAL"
-    assert vendor_factory.calls == []  # no vendor client was even built
+    assert vendor_factory.calls == []  # building the plan alone builds no vendor client
     assert vendor_factory.exchanges() == []
+    orch.connection_test(job)  # the only vendor traffic allowed before Approval 1
+    before = vendor_factory.exchanges()
+    assert before
+    assert all(e.tag == "connection_test" for e in before)
     h = orch.plan(job)["content_hash"]
     orch.approve_plan(job, "approve", h)
-    assert vendor_factory.exchanges() == []  # approval alone sends nothing
+    assert len(vendor_factory.exchanges()) == len(before)  # approval alone sends nothing
     orch.run_test(job)
-    assert vendor_factory.exchanges()  # the test run is the first vendor traffic
-    assert vendor_factory.exchanges()[0].path == "/users/me"
+    after = vendor_factory.exchanges()[len(before) :]
+    assert after and after[0].path == "/users/me"
+    assert all(e.tag != "connection_test" for e in after)
 
 
 def test_plan_approval_stores_the_content_hash(orch):
@@ -67,9 +72,9 @@ def test_a_config_change_invalidates_both_approvals(orch):
     assert orch.current_hash(job) != h
     assert orch.valid_approvals(job) == set()  # the plan approval no longer counts
     with pytest.raises(HashMismatch):
-        orch.approve_results(job, "approve", h, EXACT_5, None)
+        orch.approve_results(job, "approve", h, EXACT_3, None)
     with pytest.raises(HashMismatch):
-        orch.approve_results(job, "approve", orch.current_hash(job), EXACT_5, None)
+        orch.approve_results(job, "approve", orch.current_hash(job), EXACT_3, None)
     assert orch.get_job(job)["state"] == "AWAITING_RESULTS_APPROVAL"
 
 
@@ -78,7 +83,7 @@ def test_results_approval_publishes_with_the_same_hash(orch):
     h = orch.plan(job)["content_hash"]
     orch.approve_plan(job, "approve", h)
     orch.run_test(job)
-    out = orch.approve_results(job, "approve", h, EXACT_5, None)
+    out = orch.approve_results(job, "approve", h, EXACT_3, None)
     assert out == {
         "approval_id": out["approval_id"],
         "kind": "results",
@@ -94,7 +99,7 @@ def test_count_mismatch_needs_stored_acknowledgment(orch):
     h = orch.plan(job)["content_hash"]
     orch.approve_plan(job, "approve", h)
     orch.run_test(job)
-    far = {"kind": "exact", "value": 40}  # 5 users found; tolerance 8
+    far = {"kind": "exact", "value": 40}  # 3 members found; tolerance 8
     with pytest.raises(CountMismatch):
         orch.approve_results(job, "approve", h, far, None)
     with pytest.raises(CountMismatch):

@@ -105,6 +105,10 @@ def create_app(orch: Orchestrator) -> FastAPI:
     def submit_token(job_id: str, body: TokenIn) -> dict[str, Any]:
         return {"token_status": orch.submit_token(job_id, body.token)}
 
+    @api.post("/jobs/{job_id}/connection-test")
+    def connection_test(job_id: str) -> dict[str, Any]:
+        return orch.connection_test(job_id)
+
     @api.get("/jobs/{job_id}/plan")
     def plan(job_id: str) -> dict[str, Any]:
         return orch.plan(job_id)

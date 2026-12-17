@@ -7,6 +7,7 @@ from pathlib import Path
 import httpx
 import pytest
 
+from app.connection import check_token
 from app.orchestrator import Deps, Orchestrator
 from app.store import connect, init_db
 from app.tokens import TokenStore
@@ -14,7 +15,7 @@ from ce_runtime.client import Client
 from ce_runtime.steps import run
 from harness.faults import Fault, FaultTransport
 from harness.record import with_page_size
-from tests.runtime.conftest import VENDOR, WINDOW, FakeClock, Vendor
+from tests.runtime.conftest import VENDOR, WINDOW, FakeClock, Vendor, json_page, load
 
 FIX = Path(__file__).resolve().parents[1] / "fixtures"
 SPEC = (FIX / "calendly_openapi.json").read_bytes()
@@ -25,9 +26,29 @@ def calendly_profile() -> dict:
     return json.loads((FIX / "calendly_profile.json").read_text())
 
 
-def record(directory: Path, vendor: Vendor | None = None) -> Path:
-    """Record the synthetic vendor at the sandbox page size, as the orchestrator will request."""
+MEMBERS = "/organization_memberships"
+
+
+def own_membership(me_role: str | None):
+    """The synthetic vendor ignores ``user=``; serve the caller's own membership for it."""
+
+    def respond(r: httpx.Request) -> httpx.Response:
+        me = load("users_me")["resource"]["uri"]
+        rows = [m for p in ("p1", "p2", "p3") for m in load(f"memberships_{p}")["collection"]]
+        mine = [dict(m) for m in rows if m["user"]["uri"] == me]
+        if me_role:
+            for m in mine:
+                m["role"] = me_role
+        return json_page(mine)
+
+    return respond
+
+
+def record(directory: Path, vendor: Vendor | None = None, me_role: str | None = None) -> Path:
+    """Record the synthetic vendor at the sandbox page size, as the orchestrator will request,
+    plus the connection test's two lookups."""
     vendor = vendor or Vendor()
+    vendor.on(lambda r: r.url.path == MEMBERS and "user" in r.url.params, own_membership(me_role))
     client = Client.for_vendor(
         VENDOR,
         token="tok-recording",
@@ -37,6 +58,7 @@ def record(directory: Path, vendor: Vendor | None = None) -> Path:
     )
     clock = FakeClock()
     run(with_page_size(calendly_profile()), client, window=WINDOW, clock=clock, sleep=clock.sleep)
+    check_token(calendly_profile(), client)
     return directory
 
 

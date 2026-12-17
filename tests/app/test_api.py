@@ -49,6 +49,10 @@ def test_end_to_end_create_job_to_ready(api, vendor_factory):
     assert plan["capabilities"]["usage_is_proxy"] is True
     assert vendor_factory.calls == []
 
+    r = api.post(f"/api/jobs/{job}/connection-test", json={})
+    assert r.status_code == 200 and r.json()["token_role"] == "admin"
+    assert all(e.tag == "connection_test" for e in vendor_factory.exchanges())
+
     r = api.post(
         f"/api/jobs/{job}/approvals/plan",
         json={"decision": "approve", "content_hash": plan["content_hash"]},
@@ -61,14 +65,16 @@ def test_end_to_end_create_job_to_ready(api, vendor_factory):
     assert res["content_hash"] == plan["content_hash"]
     assert res["run_metadata"]["coverage"] == "full"
     assert res["counts"]["members"] == 3
+    assert res["people"] == {"members": 3, "pending_invitations": 2}
     assert res["mappings"] and res["preview"] and res["checks"]
+    assert len(res["faults"]) == 5 and all(f["result"] == "passed" for f in res["faults"])
 
     r = api.post(
         f"/api/jobs/{job}/approvals/results",
         json={
             "decision": "approve",
             "content_hash": plan["content_hash"],
-            "expected_count": {"kind": "range", "min": 4, "max": 6},
+            "expected_count": {"kind": "range", "min": 2, "max": 4},  # members only
             "acknowledgment": None,
         },
     )

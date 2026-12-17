@@ -9,7 +9,7 @@ from tests.app.conftest import TOKEN, VendorFactory, record, to_plan
 from tests.runtime.conftest import Vendor, forbidden
 
 MEMBERS = "/organization_memberships"
-EXACT_5 = {"kind": "exact", "value": 5}
+EXACT_3 = {"kind": "exact", "value": 3}  # members only, not invitations
 
 
 def approve_and_test(orch, job):
@@ -22,12 +22,20 @@ def approve_and_test(orch, job):
 def test_every_step_is_stored_with_a_plain_label(orch):
     job = to_plan(orch)
     h = approve_and_test(orch, job)
-    orch.approve_results(job, "approve", h, EXACT_5, None)
+    orch.approve_results(job, "approve", h, EXACT_3, None)
     rows = orch.conn.execute(
         "SELECT seq, name, status, detail_json FROM steps WHERE job_id=? ORDER BY seq", (job,)
     ).fetchall()
     names = [r["name"] for r in rows]
-    assert names == ["ingest", "profiling", "verifying", "rendering", "testing", "publishing"]
+    assert names == [
+        "ingest",
+        "profiling",
+        "verifying",
+        "rendering",
+        "testing",
+        "fault_suite",
+        "publishing",
+    ]
     assert all(r["status"] == "done" for r in rows)
     for r in rows:
         label = json.loads(r["detail_json"])["label"]
@@ -39,7 +47,7 @@ def test_full_run_publishes_with_run_metadata(orch):
     job = to_plan(orch)
     h = approve_and_test(orch, job)
     assert orch.published(job) is None  # nothing before results approval
-    orch.approve_results(job, "approve", h, EXACT_5, None)
+    orch.approve_results(job, "approve", h, EXACT_3, None)
     pub = orch.published(job)
     meta = pub["run_metadata"]
     assert meta["token_role"] == "admin"
@@ -175,7 +183,7 @@ def test_ready_job_has_no_trace(orch):
 
     job = to_plan(orch)
     h = approve_and_test(orch, job)
-    orch.approve_results(job, "approve", h, EXACT_5, None)
+    orch.approve_results(job, "approve", h, EXACT_3, None)
     with pytest.raises(NoTrace):
         orch.trace(job)
 
@@ -190,4 +198,4 @@ def test_results_approval_requires_the_results_state(orch):
     with pytest.raises(NotReady):
         orch.results(job)
     with pytest.raises(NotReady):
-        orch.approve_results(job, "approve", h, EXACT_5, None)
+        orch.approve_results(job, "approve", h, EXACT_3, None)
