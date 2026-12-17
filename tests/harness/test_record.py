@@ -1,6 +1,6 @@
 """Record helpers: personal data is replaced consistently; page size is forced for paging steps."""
 
-from harness.record import Pseudonymizer, describe_reset, with_page_size
+from harness.record import ALIAS_ID, Pseudonymizer, describe_reset, with_page_size
 from tests.harness.conftest import calendly_profile
 
 
@@ -56,3 +56,38 @@ def test_describe_reset_names_the_format():
         "unrecognized"
     )
     assert describe_reset("X-RateLimit-Reset", None)["format"] == "absent"
+
+
+UUID_A = "1f0e2d3c-4b5a-4968-8776-655443322110"
+UUID_B = "9b2e1f00-1234-4abc-8def-0123456789ab"
+
+
+def test_ids_are_aliased_consistently_including_uris_and_queries():
+    p = Pseudonymizer()
+    body = {
+        "uri": f"https://api.calendly.com/users/{UUID_B}",
+        "organization": f"https://api.calendly.com/organizations/{UUID_A.upper()}",
+        "next_page": (
+            "https://api.calendly.com/organization_memberships?organization="
+            f"https%3A%2F%2Fapi.calendly.com%2Forganizations%2F{UUID_A}&page_token=X"
+        ),
+    }
+    out = p(body)
+    text = str(out).lower()
+    assert UUID_A not in text and UUID_B not in text
+    alias_a = p.id(UUID_A)
+    assert ALIAS_ID.fullmatch(alias_a) and alias_a != UUID_A
+    assert out["organization"].endswith(f"/organizations/{alias_a}")
+    assert f"%2Forganizations%2F{alias_a}&" in out["next_page"]
+    assert p(f"/organizations/{UUID_A}/invitations") == f"/organizations/{alias_a}/invitations"
+    assert p(alias_a) == alias_a  # aliasing is idempotent
+
+
+def test_pseudonymizer_reports_hashes_of_the_real_ids_it_replaced():
+    import hashlib
+
+    p = Pseudonymizer()
+    p({"a": UUID_A, "b": f"x/{UUID_B}"})
+    assert p.real_id_hashes() == sorted(
+        hashlib.sha256(u.encode()).hexdigest() for u in (UUID_A, UUID_B)
+    )

@@ -10,6 +10,9 @@ from pathlib import Path
 from typing import Any
 
 EMAIL = re.compile(r"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}")
+UUID = re.compile(r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}")
+ALIAS_PREFIX = "a11a5000-0000-4000-8000-"
+ALIAS_ID = re.compile(re.escape(ALIAS_PREFIX) + r"[0-9a-f]{12}")
 PERSONAL_KEYS = frozenset(
     {
         "name",
@@ -32,7 +35,10 @@ PERSONAL_KEYS = frozenset(
 
 
 class Pseudonymizer:
-    """Replaces emails and personal fields with aliases, consistently within one recording.
+    """Replaces emails, IDs and personal fields with aliases, consistently within one recording.
+
+    IDs (UUIDs, wherever they appear: bare, in URIs, in encoded query strings, in request paths)
+    become ``a11a5000-0000-4000-8000-<12 hex>``, the same alias everywhere.
 
     Aliases are keyed with a random secret that is never saved, so they cannot be reversed by
     hashing guesses, and the same email maps to the same alias across every recorded body.
@@ -40,6 +46,7 @@ class Pseudonymizer:
 
     def __init__(self) -> None:
         self._key = os.urandom(16)
+        self._real_ids: set[str] = set()
 
     def _tag(self, value: str, n: int) -> str:
         return hmac.new(self._key, value.encode(), hashlib.sha256).hexdigest()[:n]
@@ -47,8 +54,20 @@ class Pseudonymizer:
     def email(self, value: str) -> str:
         return f"user-{self._tag(value.lower(), 10)}@example.com"
 
+    def id(self, value: str) -> str:
+        value = value.lower()
+        if ALIAS_ID.fullmatch(value):
+            return value
+        self._real_ids.add(value)
+        return ALIAS_PREFIX + self._tag(value, 12)
+
+    def real_id_hashes(self) -> list[str]:
+        """SHA-256 of every real ID replaced so far (for leak tests; never the IDs)."""
+        return sorted(hashlib.sha256(v.encode()).hexdigest() for v in self._real_ids)
+
     def _text(self, value: str) -> str:
-        return EMAIL.sub(lambda m: self.email(m.group(0)), value)
+        value = EMAIL.sub(lambda m: self.email(m.group(0)), value)
+        return UUID.sub(lambda m: self.id(m.group(0)), value)
 
     def _walk(self, value: Any, key: str | None = None) -> Any:
         if isinstance(value, dict):

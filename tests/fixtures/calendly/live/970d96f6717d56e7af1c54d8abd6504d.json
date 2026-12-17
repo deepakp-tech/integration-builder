@@ -15,17 +15,17 @@
       "resource": {
         "avatar_url": null,
         "created_at": "2026-12-16T20:17:26.208758Z",
-        "current_organization": "https://api.calendly.com/organizations/4c87edd5-f807-41b5-a3f0-d60c893369c1",
-        "email": "user-5a5f46fbaf@example.com",
+        "current_organization": "https://api.calendly.com/organizations/a11a5000-0000-4000-8000-0e4131a701e1",
+        "email": "user-28f00d5b91@example.com",
         "locale": "en",
-        "name": "redacted-72f1c844",
+        "name": "redacted-b0916b28",
         "resource_type": "User",
-        "scheduling_url": "redacted-b264bae1",
-        "slug": "redacted-8a63a270",
+        "scheduling_url": "redacted-96c07da2",
+        "slug": "redacted-5991e732",
         "time_notation": "12h",
         "timezone": "Asia/Calcutta",
         "updated_at": "2026-12-17T03:21:15.422816Z",
-        "uri": "https://api.calendly.com/users/221a38bf-3153-4a53-9732-e2d80fa625fc"
+        "uri": "https://api.calendly.com/users/a11a5000-0000-4000-8000-9f73b36ecf33"
       }
     },
     "status": 200

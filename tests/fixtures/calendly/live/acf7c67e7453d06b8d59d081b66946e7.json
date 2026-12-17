@@ -2,7 +2,7 @@
   "request": {
     "method": "GET",
     "path": "/organization_memberships",
-    "query": "count=1&organization=https%3A%2F%2Fapi.calendly.com%2Forganizations%2F4c87edd5-f807-41b5-a3f0-d60c893369c1"
+    "query": "count=1&organization=https%3A%2F%2Fapi.calendly.com%2Forganizations%2Fa11a5000-0000-4000-8000-0e4131a701e1"
   },
   "response": {
     "headers": {
@@ -15,29 +15,29 @@
       "collection": [
         {
           "created_at": "2026-12-16T21:02:56.502796Z",
-          "organization": "https://api.calendly.com/organizations/4c87edd5-f807-41b5-a3f0-d60c893369c1",
+          "organization": "https://api.calendly.com/organizations/a11a5000-0000-4000-8000-0e4131a701e1",
           "role": "user",
           "updated_at": "2026-12-16T22:32:45.922863Z",
-          "uri": "https://api.calendly.com/organization_memberships/f652d4b7-06aa-4ac7-b3b1-74b900b8e1b9",
+          "uri": "https://api.calendly.com/organization_memberships/a11a5000-0000-4000-8000-587662058e8f",
           "user": {
             "avatar_url": null,
             "created_at": "2026-12-16T21:02:52.726003Z",
-            "email": "user-7fcbb25fe7@example.com",
+            "email": "user-388abc20e4@example.com",
             "locale": "en",
-            "name": "redacted-c81cffa6",
-            "scheduling_url": "redacted-20834ac8",
-            "slug": "redacted-4441e743",
+            "name": "redacted-50352d63",
+            "scheduling_url": "redacted-a47087b2",
+            "slug": "redacted-fe1ce4e2",
             "time_notation": "12h",
             "timezone": "Asia/Calcutta",
             "updated_at": "2026-12-16T22:32:46.829816Z",
-            "uri": "https://api.calendly.com/users/8a537ea3-112b-4277-9359-93c90a88232d"
+            "uri": "https://api.calendly.com/users/a11a5000-0000-4000-8000-5ee808817479"
           }
         }
       ],
       "pagination": {
         "count": 1,
-        "next_page": "https://api.calendly.com/organization_memberships?count=1&organization=https%3A%2F%2Fapi.calendly.com%2Forganizations%2F4c87edd5-f807-41b5-a3f0-d60c893369c1&page_token=Gz4cIp8BMhuTTMvuJWikTHxxIPsO6HBb",
-        "next_page_token": "Gz4cIp8BMhuTTMvuJWikTHxxIPsO6HBb",
+        "next_page": "https://api.calendly.com/organization_memberships?count=1&organization=https%3A%2F%2Fapi.calendly.com%2Forganizations%2Fa11a5000-0000-4000-8000-0e4131a701e1&page_token=Xh_vxkRPyaCHs6JAZH6Gh1t1CZC3OUhY",
+        "next_page_token": "Xh_vxkRPyaCHs6JAZH6Gh1t1CZC3OUhY",
         "previous_page": null,
         "previous_page_token": null
       }

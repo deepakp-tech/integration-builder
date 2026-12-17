@@ -5,6 +5,7 @@ Fixed code, no model: the same config (whatever its key order) gives byte-identi
 both. The rendered file never holds a token: auth is added by the egress guard.
 """
 
+import ast
 import hashlib
 import json
 from dataclasses import dataclass
@@ -19,6 +20,56 @@ INDENT = "    "
 
 class RenderError(ValueError):
     """The config is not a valid connector profile."""
+
+
+class ForbiddenImport(RenderError):
+    """Connector code imports a module outside the allowlist, or loads code dynamically."""
+
+
+# Connector code reaches the network only through ce_runtime (and so the egress guard). Anything
+# that could open a socket, run a process, read the environment or load code is refused.
+ALLOWED_IMPORTS = frozenset(
+    {
+        "__future__",
+        "ce_runtime",
+        "typing",
+        "dataclasses",
+        "datetime",
+        "decimal",
+        "enum",
+        "json",
+        "math",
+        "re",
+        "collections",
+        "functools",
+        "itertools",
+    }
+)
+FORBIDDEN_CALLS = frozenset({"__import__", "eval", "exec", "compile", "open", "breakpoint"})
+
+
+def check_imports(code: str) -> None:
+    """Raise ``ForbiddenImport`` unless every import is allowlisted and no code is loaded."""
+    try:
+        tree = ast.parse(code)
+    except SyntaxError as e:
+        raise ForbiddenImport(f"connector code does not parse: {e.msg}") from e
+    for node in ast.walk(tree):
+        names: list[str] = []
+        if isinstance(node, ast.Import):
+            names = [a.name for a in node.names]
+        elif isinstance(node, ast.ImportFrom):
+            if node.level:
+                raise ForbiddenImport("relative imports are not allowed in connector code")
+            names = [node.module or ""]
+        elif isinstance(node, ast.Call) and isinstance(node.func, ast.Name):
+            if node.func.id in FORBIDDEN_CALLS:
+                raise ForbiddenImport(f"call to {node.func.id}() is not allowed in connector code")
+        elif isinstance(node, ast.Name) and node.id in FORBIDDEN_CALLS:
+            raise ForbiddenImport(f"use of {node.id} is not allowed in connector code")
+        for name in names:
+            if name.split(".")[0] not in ALLOWED_IMPORTS:
+                raise ForbiddenImport(f"import of {name!r} is not allowed in connector code")
 
 
 @dataclass(frozen=True)
@@ -124,4 +175,5 @@ def map_output(result: RunResult, **kwargs: Any) -> MappedResult:
     """Map fetched records to the standard schema. kwargs: tenant_id, app_id, connector_version."""
     return map_records(PROFILE, result, **kwargs)
 '''
+    check_imports(code)
     return Rendered(code=code, hash=connector_hash(profile, code))

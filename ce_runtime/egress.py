@@ -9,7 +9,8 @@ request object.
 Modes:
 - ``live``: send to the vendor.
 - ``record``: send, then save each exchange (host-free request, no request headers, an allowlist
-  of response headers, scrubbed body) as one JSON file in ``recordings_dir``.
+  of response headers; ``scrub`` applied to the body, ``scrub_request`` to the path and query)
+  as one JSON file in ``recordings_dir``.
 - ``replay``: serve saved exchanges; no token, no network. A miss raises ``ReplayMiss``.
 """
 
@@ -109,6 +110,7 @@ class EgressTransport(httpx.BaseTransport):
         recordings_dir: str | Path | None = None,
         inner: httpx.BaseTransport | None = None,
         scrub: Callable[[Any], Any] | None = None,
+        scrub_request: Callable[[str], str] | None = None,
     ) -> None:
         if mode not in MODES:
             raise ValueError(f"unknown egress mode {mode!r}; expected one of {MODES}")
@@ -126,6 +128,7 @@ class EgressTransport(httpx.BaseTransport):
         self._dir = Path(recordings_dir) if recordings_dir is not None else None
         self._inner = inner if inner is not None else httpx.HTTPTransport()
         self._scrub = scrub
+        self._scrub_request = scrub_request
         self.exchanges: list[Exchange] = []
         if self._dir is not None and mode == "record":
             self._dir.mkdir(parents=True, exist_ok=True)
@@ -245,6 +248,8 @@ class EgressTransport(httpx.BaseTransport):
             response["json"] = self._scrub(body) if self._scrub else body
         else:
             response["text"] = resp.text
+        if self._scrub_request:  # IDs in the path or query are aliased; the key uses the alias
+            path, query = self._scrub_request(path), self._scrub_request(canonical_query(query))
         record = {
             "request": {"method": method, "path": path, "query": canonical_query(query)},
             "response": response,

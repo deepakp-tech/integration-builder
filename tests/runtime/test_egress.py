@@ -129,3 +129,19 @@ def test_modes_need_what_they_use(tmp_path):
         EgressTransport(BASE, mode="fault", recordings_dir=tmp_path)  # unknown mode
     with pytest.raises(ValueError):
         EgressTransport("http://api.calendly.com", token=TOKEN)  # vendor base must be HTTPS
+
+
+def test_record_scrubs_the_request_path_and_query_and_keys_by_them(tmp_path):
+    real, alias = "REALORG", "ALIASORG"
+
+    def scrub(value):
+        if isinstance(value, str):
+            return value.replace(real, alias)
+        return json.loads(json.dumps(value).replace(real, alias))
+
+    rec = record(tmp_path, scrub=scrub, scrub_request=scrub)
+    rec.get(f"{BASE}/organizations/{real}/x", {"org": real})
+    text = next(tmp_path.glob("*.json")).read_text()
+    assert real not in text
+    replay = Client.for_vendor(BASE, mode="replay", recordings_dir=tmp_path)
+    assert replay.get(f"{BASE}/organizations/{alias}/x", {"org": alias}).status_code == 200

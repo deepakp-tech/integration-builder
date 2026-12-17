@@ -36,6 +36,7 @@ class Client:
         recordings_dir: str | Path | None = None,
         inner: httpx.BaseTransport | None = None,
         scrub: Callable[[Any], Any] | None = None,
+        scrub_request: Callable[[str], str] | None = None,
         timeout: float = 30.0,
     ) -> "Client":
         """A client whose every request passes the egress guard for ``base_url``."""
@@ -46,6 +47,7 @@ class Client:
             recordings_dir=recordings_dir,
             inner=inner,
             scrub=scrub,
+            scrub_request=scrub_request,
         )
         return cls(base_url, transport=egress, timeout=timeout)
 
