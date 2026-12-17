@@ -25,6 +25,7 @@ log = logging.getLogger("builder.extract")
 TEMPLATE = Path(__file__).with_name("prompts") / "extract.md"
 REPAIR_TEMPLATE = TEMPLATE.with_name("repair.md")
 MAX_PROMPT_TOKENS = 40_000
+MAX_SCHEMA_REPAIRS = 2
 
 
 class ExtractionError(Exception):
@@ -78,11 +79,164 @@ def _call(prompt: str) -> tuple[dict[str, Any], Usage]:
     return profile, usage
 
 
+def _check_from_error(err_msg: str, path: str, output: dict[str, Any]) -> Check | None:
+    parts = path.split(".") if path else []
+    if len(parts) >= 3 and parts[0] == "mappings" and parts[2].isdigit():
+        model, idx = parts[1], int(parts[2])
+        rows = output["mappings"].get(model, [])
+        if isinstance(rows, list) and idx < len(rows) and isinstance(rows[idx], dict):
+            row = rows[idx]
+            step = str(row.get("step", ""))
+            target = str(row.get("target", ""))
+            return Check(
+                kind="schema",
+                step_id=step,
+                target=target,
+                ok=False,
+                detail=f"{err_msg} (at {path})",
+                model=model,
+                mapping_step=step,
+                field=target,
+            )
+    if "'capabilities'" in err_msg or (parts and parts[0] == "capabilities"):
+        return Check(
+            kind="schema",
+            step_id="",
+            target="capabilities",
+            ok=False,
+            detail=err_msg,
+            part="capabilities",
+        )
+    if "'pagination'" in err_msg or (parts and parts[0] == "pagination"):
+        return Check(
+            kind="schema",
+            step_id="",
+            target="pagination",
+            ok=False,
+            detail=err_msg,
+            part="pagination",
+        )
+    if len(parts) >= 2 and parts[0] == "steps" and parts[1].isdigit():
+        idx = int(parts[1])
+        steps = output["steps"]
+        if isinstance(steps, list) and idx < len(steps) and isinstance(steps[idx], dict):
+            sid = str(steps[idx].get("id", ""))
+            return Check(
+                kind="schema",
+                step_id=sid,
+                target=sid,
+                ok=False,
+                detail=f"{err_msg} (at {path})",
+            )
+    return None
+
+
+def _schema_repair_checks(err: SchemaInvalidOutput) -> list[Check]:
+    """Targeted Check objects for schema-invalid profiles missing conditional/required fields."""
+    if not isinstance(err.output, dict) or "is a required property" not in str(err):
+        return []
+    if not err.output.get("steps") or not isinstance(err.output.get("mappings"), dict):
+        return []
+    schema = json.loads(SCHEMA_PATH.read_text())
+    validator = jsonschema.validators.validator_for(schema)(schema)
+    checks: list[Check] = []
+    seen: set[tuple[str | None, str | None, str | None, str | None, str]] = set()
+    for val_err in validator.iter_errors(err.output):
+        if "is a required property" not in val_err.message:
+            continue
+        path = ".".join(str(p) for p in val_err.absolute_path)
+        check = _check_from_error(val_err.message, path, err.output)
+        if check is not None:
+            key = (check.model, check.mapping_step, check.field, check.part, check.step_id)
+            if key not in seen:
+                seen.add(key)
+                checks.append(check)
+    if checks:
+        return checks
+    single = _check_from_error(str(err), err.path, err.output)
+    return [single] if single is not None else []
+
+
+def _offending_detail(err: SchemaInvalidOutput) -> str:
+    """Summarize the offending location and value/keys without dumping the whole profile."""
+    loc = err.path or "<root>"
+    node: Any = err.output
+    if err.path and isinstance(node, dict):
+        for part in err.path.split("."):
+            if isinstance(node, dict) and part in node:
+                node = node[part]
+            elif isinstance(node, list) and part.isdigit() and int(part) < len(node):
+                node = node[int(part)]
+            else:
+                node = None
+                break
+    if isinstance(node, dict):
+        return f"path={loc}, keys={sorted(node.keys())}"
+    return f"path={loc}, offending={_compact(node)[:200]}"
+
+
+def _repair_schema(
+    shapes: dict[str, Any], initial_err: SchemaInvalidOutput, index: SpecIndex | None
+) -> Extraction:
+    schema = json.loads(SCHEMA_PATH.read_text())
+    err = initial_err
+    for attempt in range(1, MAX_SCHEMA_REPAIRS + 1):
+        failed = _schema_repair_checks(err)
+        if not failed or not isinstance(err.output, dict):
+            raise ExtractionError(
+                f"SchemaInvalidOutput: {err} ({_offending_detail(err)})"
+            ) from None
+        log.warning(
+            _compact(
+                {
+                    "event": "schema_repair_attempt",
+                    "attempt": attempt,
+                    "path": err.path or "<root>",
+                    "error": str(err),
+                }
+            )
+        )
+        repaired: Extraction | None = None
+        try:
+            repaired = repair(shapes, err.output, failed, None)
+            jsonschema.validate(repaired.profile, schema)
+            validate_profile(repaired.profile)
+            verification = verify(repaired.profile, index) if index else None
+            return Extraction(repaired.profile, repaired.usage, verification, repaired.rejected)
+        except SchemaInvalidOutput as next_err:
+            err = next_err
+        except ExtractionError as next_err:
+            if isinstance(next_err.__cause__, SchemaInvalidOutput):
+                err = next_err.__cause__
+            else:
+                raise ExtractionError(
+                    f"{next_err}; prior schema error: {err} ({_offending_detail(err)})"
+                ) from None
+        except jsonschema.ValidationError as val_err:
+            path = ".".join(str(p) for p in val_err.absolute_path)
+            out = repaired.profile if repaired is not None else err.output
+            err = SchemaInvalidOutput(val_err.message, output=out, path=path)
+        except ValueError as val_err:
+            raise ExtractionError(
+                f"invalid profile after repair: {val_err} ({_offending_detail(err)})"
+            ) from None
+    raise ExtractionError(
+        f"SchemaInvalidOutput after {MAX_SCHEMA_REPAIRS} repair attempts: {err}"
+        f" ({_offending_detail(err)})"
+    )
+
+
 def extract(shapes: dict[str, Any], index: SpecIndex | None = None) -> Extraction:
     """Extract a profile; with the spec ``index``, also verify it against the spec."""
-    profile, usage = _call(build_prompt(shapes))
-    verification = verify(profile, index) if index else None
-    return Extraction(profile, usage, verification)
+    try:
+        profile, usage = _call(build_prompt(shapes))
+        verification = verify(profile, index) if index else None
+        return Extraction(profile, usage, verification)
+    except ExtractionError as exc:
+        cause = exc.__cause__
+        if isinstance(cause, SchemaInvalidOutput) and _schema_repair_checks(cause):
+            return _repair_schema(shapes, cause, index)
+        raise
 
 
 def build_repair_prompt(
@@ -100,9 +254,12 @@ def build_repair_prompt(
 
 
 def repair(
-    shapes: dict[str, Any], profile: dict[str, Any], failed: list[Check], index: SpecIndex
+    shapes: dict[str, Any],
+    profile: dict[str, Any],
+    failed: list[Check],
+    index: SpecIndex | None = None,
 ) -> Extraction:
     """One repair call. A change outside the failed checks rejects the whole repair."""
     answer, usage = _call(build_repair_prompt(shapes, profile, failed))
     merged, rejected = constrain(copy.deepcopy(profile), answer, failed)
-    return Extraction(merged, usage, verify(merged, index), rejected)
+    return Extraction(merged, usage, verify(merged, index) if index else None, rejected)

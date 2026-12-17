@@ -352,3 +352,32 @@ def test_gemini_400_reports_only_the_error_message(monkeypatch, caplog):
     for text in (str(e.value), caplog.text):
         assert "SEKRIT" not in text and "do-not-log" not in text
     assert "Bad field x" in caplog.text
+
+
+def test_gemini_3_omits_temperature(monkeypatch):
+    from model.providers import gemini
+
+    sent = {}
+
+    def post(url, **kwargs):
+        sent.update(kwargs["json"]["generationConfig"])
+        candidate = {
+            "finishReason": "STOP",
+            "content": {"parts": [{"text": '{"name": "a", "count": 1}'}]},
+        }
+        return httpx.Response(200, json={"candidates": [candidate]})
+
+    monkeypatch.setattr(gemini.httpx, "post", post)
+    gemini.GeminiProvider("gemini-3.5-flash-lite", "k").complete("p", TOY_SCHEMA)
+    assert "temperature" not in sent
+    assert sent["thinkingConfig"] == {"thinkingLevel": "minimal"}
+
+    sent.clear()
+    gemini.GeminiProvider("gemini-3.8-flash", "k").complete("p", TOY_SCHEMA)
+    assert "temperature" not in sent
+    assert sent["thinkingConfig"] == {"thinkingLevel": "low"}
+
+    sent.clear()
+    gemini.GeminiProvider("gemini-2.5-flash", "k").complete("p", TOY_SCHEMA)
+    assert sent["temperature"] == 0
+    assert "thinkingConfig" not in sent

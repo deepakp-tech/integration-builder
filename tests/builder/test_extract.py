@@ -142,3 +142,74 @@ def test_scoring_ignores_step_ids_binding_names_and_reasons(expected_profile):
     assert score(expected_profile, renamed)[0] == 1.0
     renamed["mappings"]["User"][0]["source"] = "$.nope"
     assert score(expected_profile, renamed)[0] < 1.0
+
+
+@pytest.mark.parametrize(
+    "break_profile",
+    [
+        lambda p: p["mappings"]["User"][0].pop("source"),
+        lambda p: p.pop("capabilities"),
+    ],
+)
+def test_extract_repairs_schema_missing_required_fields(
+    break_profile,
+    calendly_shapes,
+    calendly_index,
+    fake_env,
+    tmp_path,
+    expected_profile,
+    monkeypatch,
+):
+    fake_env(tmp_path)
+    broken = copy.deepcopy(expected_profile)
+    break_profile(broken)
+    calls = []
+    real_complete = ex.complete_structured
+    monkeypatch.setattr(
+        ex, "complete_structured", lambda *a: calls.append(a[0]) or real_complete(*a)
+    )
+    FakeProvider(tmp_path).save(ex.build_prompt(calendly_shapes), SCHEMA, broken, 10, 5)
+
+    # Save the repaired profile for any repair prompt matching the schema check.
+    def fake_repair(shapes, profile, failed, index=None):
+        calls.append(("repair", failed))
+        return ex.Extraction(
+            copy.deepcopy(expected_profile),
+            ex.Usage(
+                provider="fake",
+                model="fake",
+                input_tokens=20,
+                output_tokens=10,
+                cost_usd=0.0,
+                latency_ms=1,
+            ),
+        )
+
+    monkeypatch.setattr(ex, "repair", fake_repair)
+    result = ex.extract(calendly_shapes, calendly_index)
+    assert result.profile == expected_profile
+    assert len(calls) == 2 and calls[1][0] == "repair"
+
+
+def test_extract_schema_repair_stops_after_max_retries(
+    calendly_shapes, calendly_index, fake_env, tmp_path, expected_profile
+):
+    fake_env(tmp_path)
+    broken = copy.deepcopy(expected_profile)
+    broken["mappings"]["User"][0].pop("source")
+    FakeProvider(tmp_path).save(ex.build_prompt(calendly_shapes), SCHEMA, broken, 10, 5)
+
+    # Record identical broken output for both repair attempts so FakeProvider returns it twice.
+    from model.adapter import SchemaInvalidOutput
+
+    try:
+        ex.complete_structured(ex.build_prompt(calendly_shapes), SCHEMA)
+    except SchemaInvalidOutput as e:
+        failed = ex._schema_repair_checks(e)
+    FakeProvider(tmp_path).save(
+        ex.build_repair_prompt(calendly_shapes, broken, failed), SCHEMA, broken, 10, 5
+    )
+
+    pattern = r"after 2 repair attempts.*'source'.*mappings\.User\.0"
+    with pytest.raises(ex.ExtractionError, match=pattern):
+        ex.extract(calendly_shapes, calendly_index)

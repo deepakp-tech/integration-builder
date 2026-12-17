@@ -30,10 +30,15 @@ def constrain(
     mappings = {(c.model, c.mapping_step, c.field) for c in failed if c.model}
     steps = {c.step_id for c in failed if not c.model and not c.part}
     pagination = any(c.part == "pagination" for c in failed)
+    capabilities = any(c.part == "capabilities" for c in failed)
     rejected: list[str] = []
 
     for key in sorted(set(original) | set(answer)):
-        if key in ("steps", "mappings") or (key == "pagination" and pagination):
+        if (
+            key in ("steps", "mappings")
+            or (key == "pagination" and pagination)
+            or (key == "capabilities" and capabilities)
+        ):
             continue
         if original.get(key) != answer.get(key):
             rejected.append(f"changed {key}")
@@ -61,6 +66,8 @@ def constrain(
     merged = dict(original)
     if pagination and "pagination" in answer:
         merged["pagination"] = answer["pagination"]
+    if capabilities and "capabilities" in answer:
+        merged["capabilities"] = answer["capabilities"]
     merged["steps"] = [new_steps[sid] if sid in steps else step for sid, step in old_steps.items()]
     merged["mappings"] = {}
     for model, rows in original.get("mappings", {}).items():

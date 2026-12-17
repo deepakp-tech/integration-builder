@@ -48,14 +48,21 @@ class GeminiProvider:
         self.timeout = timeout
 
     def complete(self, prompt: str, json_schema: dict[str, Any]) -> tuple[Any, int, int]:
+        gen_config: dict[str, Any] = {
+            "responseMimeType": "application/json",
+            "responseJsonSchema": json_schema,
+            "maxOutputTokens": MAX_OUTPUT_TOKENS,
+        }
+        # Gemini 3 models deprecate explicit temperature=0 and default to heavy thinking that can
+        # exhaust maxOutputTokens; cap thinking effort per tier while keeping maxOutputTokens=8192.
+        if self.model.startswith("gemini-3"):
+            level = "minimal" if "lite" in self.model else "low"
+            gen_config["thinkingConfig"] = {"thinkingLevel": level}
+        else:
+            gen_config["temperature"] = 0
         body = {
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
-            "generationConfig": {
-                "responseMimeType": "application/json",
-                "responseJsonSchema": json_schema,
-                "temperature": 0,
-                "maxOutputTokens": MAX_OUTPUT_TOKENS,
-            },
+            "generationConfig": gen_config,
         }
         try:
             r = httpx.post(

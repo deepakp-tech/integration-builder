@@ -28,6 +28,11 @@ class ProviderError(Exception):
 class SchemaInvalidOutput(Exception):
     """The provider returned JSON that does not match the requested schema."""
 
+    def __init__(self, message: str, output: Any = None, path: str = "") -> None:
+        super().__init__(message)
+        self.output = output
+        self.path = path
+
 
 class SecretInPromptError(Exception):
     """The prompt contains a bearer token or Authorization header; it was not sent."""
@@ -160,7 +165,8 @@ def _call(
             jsonschema.validate(obj, json_schema)
         except jsonschema.ValidationError as e:
             status = "schema_invalid"
-            raise SchemaInvalidOutput(e.message) from None
+            path = ".".join(str(part) for part in e.absolute_path)
+            raise SchemaInvalidOutput(e.message, output=obj, path=path) from None
         return obj, _usage(provider, in_tok, out_tok, start, fallback_used)
     except ProviderError:
         status = "provider_error"
@@ -206,10 +212,13 @@ def complete_structured(prompt: str, json_schema: dict[str, Any]) -> tuple[Any, 
                     }
                 )
             )
-            raise type(err)(
+            msg = (
                 f"{err}; fallback {fallback.name} skipped: the request is about {needed} tokens"
                 f" and its limit is {limit}"
-            ) from err
+            )
+            if isinstance(err, SchemaInvalidOutput):
+                raise SchemaInvalidOutput(msg, output=err.output, path=err.path) from err
+            raise type(err)(msg) from err
         log.warning(
             json.dumps(
                 {
