@@ -8,6 +8,7 @@ schema-invalid output, ``FALLBACK_PROVIDER`` is tried once.
 
 import json
 import logging
+import math
 import os
 import re
 import time
@@ -70,6 +71,20 @@ def _require_key(var: str) -> str:
 
 
 DEFAULT_TIMEOUT_SECONDS = 90.0
+OUTPUT_RESERVE_TOKENS = 2500  # room for the reply within a provider's per-request limit
+
+
+def _request_limit(provider: Provider) -> int | None:
+    """The provider's per-request token limit; ``FALLBACK_MAX_REQUEST_TOKENS`` overrides it."""
+    declared = getattr(provider, "max_request_tokens", None)
+    raw = os.environ.get("FALLBACK_MAX_REQUEST_TOKENS", "").strip()
+    return int(raw) if raw else declared
+
+
+def _request_tokens(prompt: str, json_schema: dict[str, Any]) -> int:
+    """Deliberately high estimate (3 characters a token) of prompt, schema and reply."""
+    size = len(prompt) + len(json.dumps(json_schema, separators=(",", ":")))
+    return math.ceil(size / 3) + OUTPUT_RESERVE_TOKENS
 
 
 def _timeout() -> float:
@@ -177,6 +192,24 @@ def complete_structured(prompt: str, json_schema: dict[str, Any]) -> tuple[Any, 
         fallback = get_fallback_provider()
         if fallback is None:
             raise
+        limit = _request_limit(fallback)
+        needed = _request_tokens(prompt, json_schema)
+        if limit is not None and needed > limit:
+            log.warning(
+                json.dumps(
+                    {
+                        "event": "model_fallback_skipped",
+                        "to_provider": fallback.name,
+                        "reason": "prompt_too_large",
+                        "estimated_tokens": needed,
+                        "limit_tokens": limit,
+                    }
+                )
+            )
+            raise type(err)(
+                f"{err}; fallback {fallback.name} skipped: the request is about {needed} tokens"
+                f" and its limit is {limit}"
+            ) from err
         log.warning(
             json.dumps(
                 {

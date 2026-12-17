@@ -1,6 +1,11 @@
 """Synchronous build-job runner: ingest → profile → verify → Approval 1 → test → Approval 2.
 
-Every stage is a row in ``steps`` with a plain-language label. Before plan approval the only
+Every stage is a row in ``steps`` with a plain-language label. A plan that fails verification gets
+one repair call, then NEEDS_REVIEW. A job whose app and spec match a READY connector reuses it
+without any model call, and still needs its own token, approvals and test run.
+
+Reads take only the database lock, so they answer while a job is working; anything that changes a
+job takes that job's lock. Before plan approval the only
 vendor traffic is the connection test (``/users/me`` and the caller's own membership, tagged
 ``connection_test``); the test run comes after plan approval. Both go through the egress guard,
 with the token held in memory for this job only. A test run that would publish is then replayed
@@ -28,8 +33,8 @@ from app.connection import check_token
 from app.people import invitation_steps, member_steps
 from app.states import TERMINAL, JobState, check_transition
 from app.tokens import InvalidTokenFormat, TokenStore
-from builder.discover import NEEDS_SPEC_MESSAGE, NeedsSpec, discover
-from builder.extract import ExtractionError, extract
+from builder.discover import APPS_FILE, NEEDS_SPEC_MESSAGE, NeedsSpec, discover
+from builder.extract import Extraction, ExtractionError, extract, repair
 from builder.render import RenderError, connector_hash, render
 from builder.retrieve import RetrievalError, retrieve
 from builder.shapes import build_shapes
@@ -156,6 +161,10 @@ STATE_COPY: dict[JobState, tuple[str, str]] = {
         "The token can't read everything we need.",
         "Add a token from an admin account to continue.",
     ),
+    S.NEEDS_REVIEW: (
+        "The plan for {app} didn't pass our checks, so nothing was read.",
+        "A CloudEagle engineer will review it.",
+    ),
     S.HELD_FOR_REVIEW: (
         "Some test checks didn't pass, so nothing was published.",
         "A CloudEagle engineer will review it.",
@@ -165,7 +174,6 @@ FAIL_COPY = {
     "budget_exceeded:cost": "This build used more than its $1.50 limit, so we stopped it.",
     "budget_exceeded:steps": "This build took more steps than allowed, so we stopped it.",
     "test_failed": "The test run against {app} failed, so nothing was published.",
-    "unverified_config": "The plan didn't match {app}'s API description, so we stopped.",
     "profiling_failed": "We couldn't work out how to read people from {app}.",
     "plan_rejected": "You rejected the plan, so nothing was read from {app}.",
     "results_rejected": "You rejected the test results, so nothing was published.",
@@ -174,6 +182,8 @@ LABELS = {
     "ingest": "Finding {app}'s API description",
     "profiling": "Working out how to read people and activity",
     "verifying": "Checking the plan against the API description",
+    "repairing": "Fixing the parts of the plan that didn't pass",
+    "reusing": "Using the approved {display} connector",
     "rendering": "Preparing the connector",
     "connection_test": "Checking the token with {app}",
     "testing": "Running a small test against {app}",
@@ -186,8 +196,50 @@ def _now() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime())
 
 
+def _iso(value: Any) -> str:
+    return value.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
 def _app_id(app_name: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", app_name.lower()).strip("-") or "app"
+
+
+def _display_name(app_name: str) -> str:
+    """The app's proper name from ``configs/apps.json``, else as the admin typed it."""
+    apps = json.loads(APPS_FILE.read_text()) if APPS_FILE.exists() else {}
+    return apps.get(app_name.strip().lower(), {}).get("name", app_name)
+
+
+def _reuse_notice(app_name: str) -> str:
+    return LABELS["reusing"].format(display=_display_name(app_name))
+
+
+def _usage_summary(profile: dict[str, Any], out: JobOutcome) -> dict[str, Any]:
+    """Totals of the mapped usage metrics. Unknown (nothing readable) is None, never 0."""
+    assert out.mapped is not None
+    rows = out.mapped.usage
+    steps = {r["step"] for r in profile["mappings"].get("UsageMetric", [])}
+    owners = fallback_targets(profile)
+    readable = bool(steps)
+    for step in steps:
+        label = out.entity_results.get(step)
+        fallback = next((f for f, owner in owners.items() if owner == step), None)
+        if label in (None, EntityResult.forbidden, EntityResult.failed):
+            label = out.entity_results.get(fallback) if fallback else label
+        if label in (None, EntityResult.forbidden, EntityResult.failed):
+            readable = False
+    if not readable:
+        return dict.fromkeys(
+            ("metrics", "people", "total", "is_proxy", "period_start", "period_end")
+        )
+    return {
+        "metrics": len(rows),
+        "people": len({m.user_ref for m in rows}),
+        "total": sum(m.value for m in rows),
+        "is_proxy": any(m.is_proxy for m in rows) if rows else None,
+        "period_start": min((m.period_start for m in rows), default=None),
+        "period_end": max((m.period_end for m in rows), default=None),
+    }
 
 
 def _mask(value: Any) -> Any:
@@ -221,9 +273,24 @@ def _join(words: list[str]) -> str:
 
 
 def _locked(fn):
+    """Database access only: held briefly, never across model or vendor calls."""
+
     def wrapper(self, *args, **kwargs):
-        with self._lock:
+        with self._db:
             return fn(self, *args, **kwargs)
+
+    wrapper.__name__, wrapper.__doc__ = fn.__name__, fn.__doc__
+    return wrapper
+
+
+def _per_job(fn):
+    """One change to a job at a time; reads and other jobs carry on."""
+
+    def wrapper(self, job_id, *args, **kwargs):
+        with self._db:
+            lock = self._job_locks.setdefault(job_id, threading.RLock())
+        with lock:
+            return fn(self, job_id, *args, **kwargs)
 
     wrapper.__name__, wrapper.__doc__ = fn.__name__, fn.__doc__
     return wrapper
@@ -232,16 +299,19 @@ def _locked(fn):
 class Orchestrator:
     def __init__(self, conn: sqlite3.Connection, deps: Deps, tokens: TokenStore) -> None:
         self.conn, self.deps, self.tokens = conn, deps, tokens
-        self._lock = threading.RLock()
+        self._db = threading.RLock()
+        self._job_locks: dict[str, threading.RLock] = {}
 
     # --- rows --------------------------------------------------------------------------
 
+    @_locked
     def _row(self, job_id: str) -> sqlite3.Row:
         row = self.conn.execute("SELECT * FROM jobs WHERE id = ?", (job_id,)).fetchone()
         if row is None:
             raise NotFound("We couldn't find that build.")
         return row
 
+    @_locked
     def _update(self, job_id: str, **fields: Any) -> None:
         cols = ", ".join(f"{k} = ?" for k in fields)
         with self.conn:
@@ -258,6 +328,7 @@ class Orchestrator:
     def _job_dir(self, job_id: str) -> Path:
         return self.deps.data_dir / "jobs" / job_id
 
+    @_locked
     def _transition(
         self,
         job_id: str,
@@ -277,27 +348,30 @@ class Orchestrator:
             **fields,
         )
         log.info(json.dumps({"event": "job_state", "job_id": job_id, "state": target.value}))
-        if target in TERMINAL:
+        if target in TERMINAL or target == S.NEEDS_REVIEW:
             self.tokens.drop(job_id)
 
     @contextmanager
     def _step(self, job_id: str, name: str) -> Iterator[dict[str, Any]]:
-        (count,) = self.conn.execute(
-            "SELECT count(*) FROM steps WHERE job_id = ?", (job_id,)
-        ).fetchone()
-        (budgeted,) = self.conn.execute(
-            "SELECT count(*) FROM steps WHERE job_id = ? AND name != 'connection_test'", (job_id,)
-        ).fetchone()
-        if name != "connection_test" and budgeted >= self.deps.max_steps:
-            raise BudgetExceeded("steps", {"limit_steps": self.deps.max_steps})
         app = self._row(job_id)["app_name"]
-        detail: dict[str, Any] = {"label": LABELS[name].format(app=app)}
-        with self.conn:
-            cur = self.conn.execute(
-                "INSERT INTO steps (job_id, seq, name, status, detail_json) VALUES (?, ?, ?, ?, ?)",
-                (job_id, count + 1, name, "started", json.dumps(detail)),
-            )
-        step_id = cur.lastrowid
+        detail: dict[str, Any] = {"label": LABELS[name].format(app=app, display=_display_name(app))}
+        with self._db:
+            (count,) = self.conn.execute(
+                "SELECT count(*) FROM steps WHERE job_id = ?", (job_id,)
+            ).fetchone()
+            (budgeted,) = self.conn.execute(
+                "SELECT count(*) FROM steps WHERE job_id = ? AND name != 'connection_test'",
+                (job_id,),
+            ).fetchone()
+            if name != "connection_test" and budgeted >= self.deps.max_steps:
+                raise BudgetExceeded("steps", {"limit_steps": self.deps.max_steps})
+            with self.conn:
+                cur = self.conn.execute(
+                    "INSERT INTO steps (job_id, seq, name, status, detail_json)"
+                    " VALUES (?, ?, ?, ?, ?)",
+                    (job_id, count + 1, name, "started", json.dumps(detail)),
+                )
+            step_id = cur.lastrowid
         status = "done"
         try:
             yield detail
@@ -306,13 +380,14 @@ class Orchestrator:
             status = "failed"
             raise
         finally:
-            with self.conn:
+            with self._db, self.conn:
                 self.conn.execute(
                     "UPDATE steps SET status = ?, detail_json = ?,"
                     " ended_at = strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id = ?",
                     (status, json.dumps(detail), step_id),
                 )
 
+    @_locked
     def _steps(self, job_id: str) -> list[dict[str, Any]]:
         rows = self.conn.execute(
             "SELECT * FROM steps WHERE job_id = ? ORDER BY seq", (job_id,)
@@ -329,6 +404,7 @@ class Orchestrator:
             for r in rows
         ]
 
+    @_locked
     def _requests(self, job_id: str) -> list[dict[str, Any]]:
         """Vendor requests: every connection test, then the latest test run, each with a tag."""
         rows = self.conn.execute(
@@ -404,7 +480,7 @@ class Orchestrator:
         self._transition(job_id, S.INGESTING)
         return job_id
 
-    @_locked
+    @_per_job
     def build(self, job_id: str) -> None:
         row = self._row(job_id)
         try:
@@ -419,34 +495,38 @@ class Orchestrator:
                 self._update(job_id, failure_json=json.dumps({"tried": found.tried}))
                 self._write_trace(job_id)
                 return
+            self._update(job_id, spec_hash=found.sha256)
             self._transition(job_id, S.PROFILING)
+            connector = self._approved_connector(_app_id(row["app_name"]), found.sha256)
+            if connector is not None:
+                self._reuse(job_id, connector)
+                return
             with self._step(job_id, "profiling") as d:
                 index = SpecIndex(found.spec)
-                extraction = extract(build_shapes(retrieve(index)), index)
-                u = extraction.usage
-                r = self._row(job_id)
-                cost = r["cost_usd"] + u.cost_usd
-                self._update(
-                    job_id,
-                    model_input_tokens=r["model_input_tokens"] + u.input_tokens,
-                    model_output_tokens=r["model_output_tokens"] + u.output_tokens,
-                    cost_usd=cost,
-                )
-                if cost > self.deps.max_cost_usd:
-                    d["_status"] = "failed"
-                    raise BudgetExceeded(
-                        "cost", {"limit_usd": self.deps.max_cost_usd, "cost_usd": cost}
-                    )
+                shapes = build_shapes(retrieve(index))
+                extraction = extract(shapes, index)
+                self._spend(job_id, extraction, d)
             self._transition(job_id, S.VERIFYING)
-            with self._step(job_id, "verifying") as d:
-                ver = extraction.verification
-                failed = [c.target for c in ver.checks if not c.ok] if ver else []
-                d["checks"] = len(ver.checks) if ver else 0
-                if ver is None or not ver.verified:
-                    d["_status"] = "failed"
-            if ver is None or not ver.verified:
-                self._update(job_id, config_json=json.dumps(extraction.profile))
-                self._fail(job_id, "unverified_config", {"unverified": failed})
+            failed = self._verify_step(job_id, extraction)
+            repair_note: dict[str, Any] | None = None
+            if failed:
+                with self._step(job_id, "repairing") as d:
+                    try:
+                        repaired = repair(shapes, extraction.profile, failed, index)
+                    except ExtractionError as e:
+                        d["_status"] = "failed"
+                        repair_note = {"error": str(e)}
+                    else:
+                        self._spend(job_id, repaired, d)
+                        repair_note = {"rejected": repaired.rejected}
+                        extraction = repaired
+                        if repaired.rejected:
+                            d["_status"] = "failed"
+                if "error" not in repair_note:
+                    failed = self._verify_step(job_id, extraction)
+            ver = extraction.verification
+            if failed or ver is None or not ver.verified:
+                self._needs_review(job_id, extraction.profile, failed, repair_note)
                 return
             with self._step(job_id, "rendering"):
                 rendered = render(extraction.profile)
@@ -461,6 +541,82 @@ class Orchestrator:
             self._fail(job_id, "budget_exceeded", {"budget": e.budget, **e.details})
         except (ExtractionError, RetrievalError, SpecError, RenderError) as e:
             self._fail(job_id, "profiling_failed", {"error": type(e).__name__, "message": str(e)})
+
+    def _spend(self, job_id: str, extraction: Extraction, detail: dict[str, Any]) -> None:
+        u = extraction.usage
+        r = self._row(job_id)
+        cost = r["cost_usd"] + u.cost_usd
+        self._update(
+            job_id,
+            model_input_tokens=r["model_input_tokens"] + u.input_tokens,
+            model_output_tokens=r["model_output_tokens"] + u.output_tokens,
+            cost_usd=cost,
+        )
+        if cost > self.deps.max_cost_usd:
+            detail["_status"] = "failed"
+            raise BudgetExceeded("cost", {"limit_usd": self.deps.max_cost_usd, "cost_usd": cost})
+
+    def _verify_step(self, job_id: str, extraction: Extraction) -> list[Any]:
+        with self._step(job_id, "verifying") as d:
+            ver = extraction.verification
+            failed = [c for c in ver.checks if not c.ok] if ver else []
+            d["checks"] = len(ver.checks) if ver else 0
+            if ver is None or not ver.verified or extraction.rejected:
+                d["_status"] = "failed"
+        return failed
+
+    def _needs_review(
+        self,
+        job_id: str,
+        profile: dict[str, Any],
+        failed: list[Any],
+        repair_note: dict[str, Any] | None,
+    ) -> None:
+        failure = {
+            "unverified": [c.target for c in failed],
+            "failed_checks": [c.__dict__ for c in failed],
+            "repair": repair_note,
+        }
+        self._transition(
+            job_id,
+            S.NEEDS_REVIEW,
+            state_reason="unverified_config",
+            config_json=json.dumps(profile),
+            failure_json=json.dumps(failure),
+        )
+        self._write_trace(job_id)
+
+    @_locked
+    def _approved_connector(self, app_id: str, spec_hash: str) -> sqlite3.Row | None:
+        """The newest connector of this app and spec whose job reached READY, if intact."""
+        rows = self.conn.execute(
+            "SELECT c.config_json, c.content_hash, j.code FROM connectors c"
+            " JOIN jobs j ON j.id = c.job_id"
+            " WHERE c.app_id = ? AND c.spec_hash = ? AND j.state = ? ORDER BY c.id DESC",
+            (app_id, spec_hash, S.READY.value),
+        ).fetchall()
+        for r in rows:
+            digest = "sha256:" + connector_hash(json.loads(r["config_json"]), r["code"])
+            if digest == r["content_hash"]:
+                return r
+        return None
+
+    def _reuse(self, job_id: str, connector: sqlite3.Row) -> None:
+        with self._step(job_id, "reusing") as d:
+            d["content_hash"] = connector["content_hash"]
+        self._transition(job_id, S.VERIFYING)  # verified when it was first approved
+        self._update(
+            job_id,
+            config_json=connector["config_json"],
+            code=connector["code"],
+            content_hash=connector["content_hash"],
+        )
+        notice = _reuse_notice(self._row(job_id)["app_name"])
+        self._transition(
+            job_id,
+            S.AWAITING_PLAN_APPROVAL,
+            message=f"{notice}. The plan is ready for you to review.",
+        )
 
     # --- public: hash and approvals -----------------------------------------------------
 
@@ -522,6 +678,9 @@ class Orchestrator:
         labels = [e["label"].lower() for e in entities]
         return {
             "content_hash": row["content_hash"],
+            "notice": _reuse_notice(app)
+            if any(s["name"] == "reusing" for s in self._steps(job_id))
+            else None,
             "summary": f"Read your {app} {_join(labels)}. Nothing will be changed in {app}.",
             "entities": entities,
             "capabilities": caps,
@@ -529,7 +688,7 @@ class Orchestrator:
             "code_url": f"/api/jobs/{job_id}/detail#code",
         }
 
-    @_locked
+    @_per_job
     def approve_plan(
         self, job_id: str, decision: str, content_hash: str, reason: str | None = None
     ) -> dict[str, Any]:
@@ -558,20 +717,27 @@ class Orchestrator:
 
     # --- public: connection test ------------------------------------------------------
 
-    @_locked
     def connection_test(self, job_id: str) -> dict[str, Any]:
         """Check the token with the vendor: allowed before plan approval, two GETs only."""
+        early = (S.NEW, S.INGESTING, S.PROFILING, S.VERIFYING)
+        if self._row(job_id)["state"] in early:  # don't wait for the running build
+            raise NotReady("The connection can be tested once the plan is ready.")
+        return self._connection_test(job_id)
+
+    @_per_job
+    def _connection_test(self, job_id: str) -> dict[str, Any]:
         row = self._row(job_id)
         profile = self._config(job_id)
-        early = (S.NEW, S.INGESTING, S.PROFILING, S.VERIFYING)
-        if profile is None or row["code"] is None or row["state"] in early:
+        if profile is None or row["code"] is None:
             raise NotReady("The connection can be tested once the plan is ready.")
         if JobState(row["state"]) in TERMINAL:
             raise NotReady("This build has finished.")
         app = row["app_name"]
-        (tried,) = self.conn.execute(
-            "SELECT count(*) FROM steps WHERE job_id = ? AND name = 'connection_test'", (job_id,)
-        ).fetchone()
+        with self._db:
+            (tried,) = self.conn.execute(
+                "SELECT count(*) FROM steps WHERE job_id = ? AND name = 'connection_test'",
+                (job_id,),
+            ).fetchone()
         if tried >= MAX_CONNECTION_TESTS:
             raise TooManyConnectionTests(
                 f"You've tested the connection {MAX_CONNECTION_TESTS} times for this build, so"
@@ -637,25 +803,32 @@ class Orchestrator:
 
     # --- public: token ------------------------------------------------------------------
 
-    @_locked
-    def submit_token(self, job_id: str, token: str) -> str:
-        row = self._row(job_id)
-        try:
-            self.tokens.validate(token)
-        except InvalidTokenFormat:
-            raise TokenFormatError("That doesn't look like a valid token.") from None
-        if JobState(row["state"]) in TERMINAL:
-            return row["token_status"]  # finished: nothing will use it, so it is not kept
-        self.tokens.put(job_id, token)
-        self._update(job_id, token_status="connected")
-        if row["state"] in (S.PAUSED_AUTH, S.PAUSED_PERMISSION):
-            self._transition(job_id, S.TESTING)
-            self.run_test(job_id)
+    def submit_token(self, job_id: str, token: str, spawn: Callable[..., Any] | None = None) -> str:
+        """Store the token. A paused job resumes its test run, via ``spawn`` when given (the API
+        hands it to a background thread)."""
+        with self._db:
+            row = self._row(job_id)
+            try:
+                self.tokens.validate(token)
+            except InvalidTokenFormat:
+                raise TokenFormatError("That doesn't look like a valid token.") from None
+            if JobState(row["state"]) in TERMINAL or row["state"] == S.NEEDS_REVIEW:
+                return row["token_status"]  # finished: nothing will use it, so it is not kept
+            self.tokens.put(job_id, token)
+            self._update(job_id, token_status="connected")
+            resume = row["state"] in (S.PAUSED_AUTH, S.PAUSED_PERMISSION)
+            if resume:
+                self._transition(job_id, S.TESTING)
+        if resume:
+            if spawn is None:
+                self.run_test(job_id)
+            else:
+                spawn(self.run_test, job_id)
         return "connected"
 
     # --- public: test run ---------------------------------------------------------------
 
-    @_locked
+    @_per_job
     def run_test(self, job_id: str) -> None:
         row = self._row(job_id)
         if row["state"] != S.TESTING:
@@ -792,7 +965,7 @@ class Orchestrator:
         self._update(
             job_id,
             token_role=results["run_metadata"]["token_role"],
-            results_json=json.dumps(results),
+            results_json=json.dumps(results, default=_iso),
         )
         self._transition(job_id, S.AWAITING_RESULTS_APPROVAL)
 
@@ -879,6 +1052,7 @@ class Orchestrator:
             "run_metadata": run_metadata,
             "counts": counts,
             "people": self._people(profile, out),
+            "usage": _usage_summary(profile, out),
             "preview": self._preview(profile, out),
             "mappings": mappings,
             "checks": [{"name": c.name, "passed": c.ok, "message": c.detail} for c in out.checks],
@@ -927,7 +1101,7 @@ class Orchestrator:
             raise NotReady("The test results aren't ready yet.")
         return json.loads(row["results_json"])
 
-    @_locked
+    @_per_job
     def approve_results(
         self,
         job_id: str,
@@ -1003,7 +1177,7 @@ class Orchestrator:
         with self.conn:
             self.conn.execute(
                 "INSERT INTO connectors (job_id, app_id, version, config_json, code_path,"
-                " content_hash) VALUES (?, ?, ?, ?, ?, ?)",
+                " content_hash, spec_hash) VALUES (?, ?, ?, ?, ?, ?, ?)",
                 (
                     job_id,
                     _app_id(row["app_name"]),
@@ -1011,6 +1185,7 @@ class Orchestrator:
                     row["config_json"],
                     str(code_path),
                     content_hash,
+                    row["spec_hash"],
                 ),
             )
 
@@ -1032,6 +1207,11 @@ class Orchestrator:
             "message": r["message"],
             "next_step": r["next_step"],
             "token_status": r["token_status"],
+            "steps": [
+                {k: step[k] for k in ("seq", "name", "label", "status")}
+                for step in self._steps(job_id)
+            ],
+            "usage": json.loads(r["results_json"] or "{}").get("usage"),
             "created_at": r["created_at"],
             "updated_at": r["updated_at"],
         }
@@ -1069,6 +1249,7 @@ class Orchestrator:
     def trace(self, job_id: str) -> dict[str, Any]:
         row = self._row(job_id)
         path = self.deps.data_dir / "traces" / f"{job_id}.json"
-        if row["state"] not in (S.FAILED, S.NEEDS_SPEC) or not path.exists():
+        traced = (S.FAILED, S.NEEDS_SPEC, S.NEEDS_REVIEW)
+        if row["state"] not in traced or not path.exists():
             raise NoTrace("There is no trace for this build.")
         return json.loads(path.read_text())

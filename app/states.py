@@ -17,6 +17,7 @@ class JobState(StrEnum):
     PAUSED_AUTH = "PAUSED_AUTH"
     PAUSED_PERMISSION = "PAUSED_PERMISSION"
     HELD_FOR_REVIEW = "HELD_FOR_REVIEW"
+    NEEDS_REVIEW = "NEEDS_REVIEW"  # the plan failed verification, also after one repair
 
 
 S = JobState
@@ -24,7 +25,7 @@ TRANSITIONS: dict[JobState, frozenset[JobState]] = {
     S.NEW: frozenset({S.INGESTING}),
     S.INGESTING: frozenset({S.PROFILING, S.NEEDS_SPEC, S.FAILED}),
     S.PROFILING: frozenset({S.VERIFYING, S.FAILED}),
-    S.VERIFYING: frozenset({S.AWAITING_PLAN_APPROVAL, S.FAILED}),
+    S.VERIFYING: frozenset({S.AWAITING_PLAN_APPROVAL, S.NEEDS_REVIEW, S.FAILED}),
     S.AWAITING_PLAN_APPROVAL: frozenset({S.TESTING, S.FAILED}),
     S.TESTING: frozenset(
         {
@@ -38,6 +39,7 @@ TRANSITIONS: dict[JobState, frozenset[JobState]] = {
     S.PAUSED_AUTH: frozenset({S.TESTING, S.FAILED}),
     S.PAUSED_PERMISSION: frozenset({S.TESTING, S.FAILED}),
     S.HELD_FOR_REVIEW: frozenset({S.FAILED}),
+    S.NEEDS_REVIEW: frozenset({S.FAILED}),
     S.AWAITING_RESULTS_APPROVAL: frozenset({S.READY, S.FAILED}),
     S.READY: frozenset(),
     S.FAILED: frozenset(),

@@ -59,3 +59,12 @@ def test_foreign_keys_enforced(tmp_path):
         conn.execute(
             "INSERT INTO steps (job_id, seq, name, status) VALUES ('missing', 1, 'x', 'ok')"
         )
+
+
+def test_an_older_database_gains_the_new_columns(tmp_path):
+    conn = connect(tmp_path / "old.db")
+    with conn:
+        conn.execute("CREATE TABLE jobs (id TEXT PRIMARY KEY, app_name TEXT NOT NULL)")
+    init_db(conn)
+    columns = {r[1] for r in conn.execute("PRAGMA table_info(jobs)")}
+    assert {"spec_hash", "state", "results_json"} <= columns

@@ -18,6 +18,7 @@ TABLES: dict[str, str] = {
             config_json TEXT,
             code TEXT,
             content_hash TEXT,
+            spec_hash TEXT,
             results_json TEXT,
             failure_json TEXT,
             model_input_tokens INTEGER NOT NULL DEFAULT 0,
@@ -56,6 +57,7 @@ TABLES: dict[str, str] = {
             config_json TEXT NOT NULL,
             code_path TEXT,
             content_hash TEXT NOT NULL,
+            spec_hash TEXT,
             created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
             UNIQUE (app_id, version)
         )""",
@@ -87,8 +89,24 @@ def connect(database_url: str | Path) -> sqlite3.Connection:
     return conn
 
 
+def _add_missing_columns(conn: sqlite3.Connection, table: str, ddl: str) -> None:
+    """Bring a table from an older database up to date. New NOT NULL columns get no constraint
+    unless they have a constant default (SQLite can't add them otherwise)."""
+    have = {r[1] for r in conn.execute(f"PRAGMA table_info({table})")}
+    for line in ddl.split("(", 1)[1].rsplit(")", 1)[0].split(",\n"):
+        words = line.split()
+        if not words or words[0] in have or words[0] in ("UNIQUE", "PRIMARY", "FOREIGN"):
+            continue
+        name, kind = words[0], words[1]
+        default = ""
+        if "DEFAULT" in words and not words[words.index("DEFAULT") + 1].startswith("("):
+            default = f" DEFAULT {words[words.index('DEFAULT') + 1]}"
+        conn.execute(f"ALTER TABLE {table} ADD COLUMN {name} {kind}{default}")
+
+
 def init_db(conn: sqlite3.Connection) -> None:
-    """Create all tables; safe to run any number of times."""
+    """Create all tables, or add columns an older database lacks; safe to run repeatedly."""
     with conn:
-        for ddl in TABLES.values():
+        for table, ddl in TABLES.items():
             conn.execute(ddl)
+            _add_missing_columns(conn, table, ddl.strip())

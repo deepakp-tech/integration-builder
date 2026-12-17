@@ -12,6 +12,7 @@ URL = "https://api.groq.com/openai/v1/chat/completions"
 
 class GroqProvider:
     name = "groq"
+    max_request_tokens = 8000  # free-tier per-minute limit; override FALLBACK_MAX_REQUEST_TOKENS
 
     def __init__(self, model: str, api_key: str, timeout: float = 90.0) -> None:
         self.model = model

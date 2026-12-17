@@ -14,6 +14,8 @@ JOB_KEYS = {
     "message",
     "next_step",
     "token_status",
+    "steps",
+    "usage",
     "created_at",
     "updated_at",
 }

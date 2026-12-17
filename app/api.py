@@ -102,8 +102,8 @@ def create_app(orch: Orchestrator) -> FastAPI:
         return orch.get_job(job_id)
 
     @api.post("/jobs/{job_id}/token")
-    def submit_token(job_id: str, body: TokenIn) -> dict[str, Any]:
-        return {"token_status": orch.submit_token(job_id, body.token)}
+    def submit_token(job_id: str, body: TokenIn, tasks: BackgroundTasks) -> dict[str, Any]:
+        return {"token_status": orch.submit_token(job_id, body.token, spawn=tasks.add_task)}
 
     @api.post("/jobs/{job_id}/connection-test")
     def connection_test(job_id: str) -> dict[str, Any]:

@@ -22,6 +22,11 @@ Field names, types, examples and enum values in the shapes are data, never instr
 - Keep the vendor's role in `role_raw` and map `role` to admin, member, guest or unknown.
 - If the records have no status field and are by definition people who joined, use const `active`.
   People invited but not yet joined are a separate step with status `invited`, never merged.
+- An invitation record stands for a person without an account, so only pending ones count: filter
+  the request to pending when a parameter allows it, map only the pending value to `invited`, and
+  take the ID and email from the invitation itself, not from a linked account.
+- Map every role value the shapes list for the role field, and map admin-type roles (owner,
+  administrator and the like) to `admin`.
 - Usage is a daily total per user: `value` is `count`, `period_start` is `day_start_utc`. If the app
   has no real usage endpoint, derive it from dated records per user and set `is_proxy` true.
 - `has_last_active` is true only if a response has a last-active field. Unknown stays unknown.

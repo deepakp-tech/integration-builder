@@ -4,8 +4,8 @@ Binding for T07 (implementation, contract test) and T08–T09b (frontend fixture
 `frontend/src/fixtures/`). Base path: `/api`. All bodies are JSON (`application/json`) unless
 stated. Timestamps are ISO 8601 in UTC with a `Z` suffix.
 
-**MVP (T07-lite):** clients poll `GET /jobs/{id}`; there is no SSE stream. Long stages run on the
-server after the response that starts them. Endpoints marked "Not in the MVP" are designed but not
+**MVP (T07-lite):** clients poll `GET /jobs/{id}`; there is no SSE stream. Long stages run in a
+background thread after the response that starts them, and reads answer while they run. Endpoints marked "Not in the MVP" are designed but not
 implemented.
 
 ## Conventions
@@ -24,7 +24,7 @@ implemented.
 
 Build job (`job.state`): `NEW`, `INGESTING`, `NEEDS_SPEC`, `PROFILING`, `VERIFYING`,
 `AWAITING_PLAN_APPROVAL`, `TESTING`, `AWAITING_RESULTS_APPROVAL`, `READY`, `FAILED`,
-`PAUSED_AUTH`, `PAUSED_PERMISSION`, `HELD_FOR_REVIEW`.
+`PAUSED_AUTH`, `PAUSED_PERMISSION`, `HELD_FOR_REVIEW`, `NEEDS_REVIEW`.
 
 Happy path: `NEW → INGESTING → PROFILING → VERIFYING → AWAITING_PLAN_APPROVAL → TESTING →
 AWAITING_RESULTS_APPROVAL → READY`. `NEEDS_SPEC`, `FAILED` and `READY` are final. `PAUSED_AUTH`
@@ -70,7 +70,15 @@ Request:
 
 `docs_url` is optional. Response `201`: a `Job` with `state` `"INGESTING"`. Finding the spec,
 profiling, verifying and rendering run after the response; poll `GET /jobs/{id}` until
-`AWAITING_PLAN_APPROVAL`, `NEEDS_SPEC` or `FAILED`.
+`AWAITING_PLAN_APPROVAL`, `NEEDS_SPEC`, `NEEDS_REVIEW` or `FAILED`.
+
+A plan that fails verification gets one repair model call, which may change only the steps or
+mappings the failed checks name. If it still fails, the job is `NEEDS_REVIEW`: nothing was read
+from the vendor and a trace is available.
+
+If an approved (`READY`) connector exists for the same app and the same spec hash, the job reuses
+its plan and code with no model call. It still needs its own token, connection test, plan approval,
+test run and results approval.
 
 ### `GET /jobs`
 
@@ -79,7 +87,7 @@ List jobs, newest first. Query: `limit` (default 50).
 Response `200`:
 
 ```json
-{ "jobs": [ { "id": "job_8f2c", "app_name": "Calendly", "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "docs_url": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" } ] }
+{ "jobs": [ { "id": "job_8f2c", "app_name": "Calendly", "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "docs_url": null, "steps": [], "usage": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" } ] }
 ```
 
 An empty list is `{"jobs": []}`.
@@ -89,8 +97,20 @@ An empty list is `{"jobs": []}`.
 Response `200`: a `Job`. `404` if the job does not exist.
 
 ```json
-{ "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "TESTING", "message": "Running a small test against Calendly.", "next_step": "Wait for the test to finish.", "token_status": "connected", "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:10:00Z" }
+{ "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "TESTING", "message": "Running a small test against Calendly.", "next_step": "Wait for the test to finish.", "token_status": "connected", "steps": [ { "seq": 6, "name": "testing", "label": "Running a small test against Calendly", "status": "started" } ], "usage": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:10:00Z" }
 ```
+
+Every `Job` carries `steps` (each with a plain `label`; `status` is `"started"`, `"done"` or
+`"failed"`) and `usage`, the usage-metrics summary, which is `null` until a test run has produced
+results:
+
+```json
+{ "metrics": 12, "people": 3, "total": 27.0, "is_proxy": true, "period_start": "2026-11-17T00:00:00Z", "period_end": "2026-12-17T00:00:00Z" }
+```
+
+`metrics` counts daily per-person totals and `total` adds their values. When usage couldn't be read
+(forbidden or failed) every value is `null`, never `0`. When it was read and was empty, `metrics`,
+`people` and `total` are `0` and `is_proxy` is `null`.
 
 ### `POST /jobs/{id}/token`
 
@@ -157,11 +177,14 @@ is `null`. Connection tests don't count toward the job's step budget, but each j
 The plain-language plan for Approval 1. `409` with `error.code` `"not_ready"` before
 `AWAITING_PLAN_APPROVAL`.
 
+`notice` is `"Using the approved Calendly connector"` when the plan was reused, else `null`.
+
 Response `200`:
 
 ```json
 {
   "content_hash": "sha256:4b1e…",
+  "notice": null,
   "summary": "Read your Calendly members, pending invitations and scheduled meetings. Nothing will be changed in Calendly.",
   "entities": [
     { "name": "members", "label": "Members", "reads": "Everyone who has joined your organization", "technical": { "method": "GET", "path": "/organization_memberships" } },
@@ -216,6 +239,7 @@ Response `200`:
   },
   "counts": { "members": 42, "invitations": 0, "scheduled_events": null },
   "people": { "members": 42, "pending_invitations": 0 },
+  "usage": { "metrics": 0, "people": 0, "total": 0, "is_proxy": null, "period_start": null, "period_end": null },
   "preview": [
     {
       "entity": "members",
@@ -246,6 +270,8 @@ Response `200`:
 `mappings` is the full mapping table (source → target, transform, reason). `checks` are the
 harness checks: `provenance`, `pagination`, `counts`, `entity_results`. A non-admin token always
 gives `coverage` `"partial"`.
+
+`usage` is the same summary as on the `Job`.
 
 `people` counts members and pending invitations separately (`null` when unknown, for example when
 that list was forbidden or the app has no such list). The count rule uses `members` only.
@@ -303,7 +329,7 @@ Response `200`:
 
 ```json
 {
-  "job": { "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
+  "job": { "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "steps": [], "usage": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
   "steps": [ { "seq": 1, "name": "ingest", "status": "done", "started_at": "2026-12-17T09:00:00Z", "ended_at": "2026-12-17T09:00:20Z" } ],
   "requests": [ { "at": "2026-12-17T09:12:01Z", "allowed": true, "tag": "test_run", "reason": "Read-only request to Calendly.", "technical": { "method": "GET", "path": "/organization_memberships", "status": 200 } } ],
   "config": { "result": "supported" },
@@ -316,7 +342,7 @@ Response `200`:
 
 ### `GET /jobs/{id}/trace`
 
-Download the escalation trace (`trace.json`). It exists for `FAILED` and `NEEDS_SPEC` jobs and
+Download the escalation trace (`trace.json`). It exists for `FAILED`, `NEEDS_SPEC` and `NEEDS_REVIEW` jobs and
 holds no tokens or record values. `404` with `error.code` `"no_trace"` otherwise.
 
 Response `200` (`application/json`, `Content-Disposition: attachment`):
@@ -324,6 +350,9 @@ Response `200` (`application/json`, `Content-Disposition: attachment`):
 ```json
 { "job_id": "job_8f2c", "state": "FAILED", "reason": "budget_exceeded", "steps": [], "requests": [], "failure": { "budget": "cost", "limit_usd": 1.5, "cost_usd": 1.62 }, "config": null, "model_usage": { "input_tokens": 0, "output_tokens": 0, "cost_usd": 0.0 } }
 ```
+
+For `NEEDS_REVIEW`, `reason` is `unverified_config` and `failure` holds `failed_checks` and what
+the repair attempt did (`repair`).
 
 `reason` is one of `no_spec_found`, `budget_exceeded` (`failure.budget` is `cost` or `steps`),
 `profiling_failed`, `unverified_config`, `test_failed`, `plan_rejected`, `results_rejected`.
