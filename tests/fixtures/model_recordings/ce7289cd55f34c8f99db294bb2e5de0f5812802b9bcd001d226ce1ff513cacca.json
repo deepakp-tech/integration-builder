@@ -1,7 +1,7 @@
 {
   "synthetic": true,
-  "input_tokens": 0,
-  "output_tokens": 0,
+  "input_tokens": 6019,
+  "output_tokens": 1531,
   "response": {
     "result": "supported",
     "base_url": "https://api.calendly.com",

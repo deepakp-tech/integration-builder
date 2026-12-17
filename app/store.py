@@ -11,6 +11,15 @@ TABLES: dict[str, str] = {
             docs_url TEXT,
             state TEXT NOT NULL,
             state_reason TEXT,
+            message TEXT,
+            next_step TEXT,
+            token_status TEXT NOT NULL DEFAULT 'missing',
+            token_role TEXT,
+            config_json TEXT,
+            code TEXT,
+            content_hash TEXT,
+            results_json TEXT,
+            failure_json TEXT,
             model_input_tokens INTEGER NOT NULL DEFAULT 0,
             model_output_tokens INTEGER NOT NULL DEFAULT 0,
             cost_usd REAL NOT NULL DEFAULT 0,
@@ -72,7 +81,7 @@ def connect(database_url: str | Path) -> sqlite3.Connection:
         url = url.removeprefix("sqlite:///")
     if url != ":memory:":
         Path(url).parent.mkdir(parents=True, exist_ok=True)
-    conn = sqlite3.connect(url)
+    conn = sqlite3.connect(url, check_same_thread=False)  # the API serves from a thread pool
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     return conn
