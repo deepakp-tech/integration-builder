@@ -1,5 +1,8 @@
 """Connection test: does the vendor accept the token, and is it an admin's?
 
+The two requests are fixed (``connection_profile``), so the test needs a token but no plan, and
+runs only for an app that is clearly Calendly.
+
 Two GET requests only, through the client the caller passes (the egress guard in production):
 the current-user call (the profile's ``bind_as`` step) and that user's own membership (the first
 member step, filtered to the caller). The filter is read from the member step's
@@ -35,6 +38,60 @@ class ConnectionResult:
     token_role: TokenRole | None
     technical: dict[str, Any] | None  # the current-user call: method, path, status
     requests: list[dict[str, Any]] = field(default_factory=list)  # method, path, status each
+
+
+_CALENDLY: dict[str, Any] = {
+    "base_url": "https://api.calendly.com",
+    "steps": [
+        {
+            "id": "current_user",
+            "path": "/users/me",
+            "params": {},
+            "path_bindings": {},
+            "extract": "$.resource",
+            "bind_as": "me",
+        },
+        {
+            "id": "members",
+            "path": "/organization_memberships",
+            "params": {"organization": "{me.current_organization}"},
+            "path_bindings": {},
+            "extract": "$.collection[*]",
+            "bind_as": None,
+        },
+    ],
+    "mappings": {
+        "User": [
+            {
+                "step": "members",
+                "target": "source_user_id",
+                "source": "$.user.uri",
+                "transform": "stable_id",
+            },
+            {
+                "step": "members",
+                "target": "role",
+                "source": "$.role",
+                "transform": {
+                    "map": {"owner": "admin", "admin": "admin", "user": "member"},
+                    "default": "unknown",
+                },
+            },
+        ]
+    },
+}
+
+
+def connection_profile(app_id: str, docs_url: str | None) -> dict[str, Any] | None:
+    """The fixed requests for this app, or None. A token is only ever sent to Calendly when the
+    job names Calendly and any docs link it was given is Calendly's too."""
+    if app_id != "calendly":
+        return None
+    if docs_url:
+        host = urlsplit(docs_url).hostname or ""
+        if host != "calendly.com" and not host.endswith(".calendly.com"):
+            return None
+    return _CALENDLY
 
 
 class _Unknown(Exception):

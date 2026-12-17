@@ -61,11 +61,46 @@ def test_connection_test_without_a_token_sends_nothing(orch, vendor_factory):
     assert vendor_factory.calls == []
 
 
-def test_connection_test_before_the_build_is_ready(orch):
+def test_connection_test_before_the_plan_needs_only_a_token(orch, vendor_factory):
     job = orch.create_job("Calendly", None)
     orch.submit_token(job, TOKEN)
+    out = orch.connection_test(job)
+    assert out["ok"] is True and out["token_role"] == "admin"
+    ex = vendor_factory.exchanges()
+    assert [(e.method, e.path) for e in ex] == [("GET", "/users/me"), ("GET", MEMBERS)]
+    assert all(e.tag == "connection_test" for e in ex)
+    assert orch.get_job(job)["state"] == "INGESTING"
+    orch.build(job)  # the build is unaffected
+    assert orch.get_job(job)["state"] == "AWAITING_PLAN_APPROVAL"
+
+
+def test_connection_test_before_the_plan_without_a_token_sends_nothing(orch, vendor_factory):
+    job = orch.create_job("Calendly", None)
+    out = orch.connection_test(job)
+    assert out["ok"] is False and out["token_role"] is None
+    assert vendor_factory.calls == []
+
+
+@pytest.mark.parametrize(
+    "app_name,docs_url",
+    [("Some Other App", None), ("Calendly", "https://docs.example.com/openapi.json")],
+)
+def test_no_token_leaves_for_an_app_that_is_not_clearly_calendly(
+    orch, vendor_factory, app_name, docs_url
+):
+    job = orch.create_job(app_name, docs_url)
+    orch.submit_token(job, TOKEN)
+    out = orch.connection_test(job)
+    assert out["ok"] is False and out["token_role"] is None and out["technical"] is None
+    assert vendor_factory.calls == []
+
+
+def test_connection_test_on_a_finished_job_is_refused(orch, vendor_factory):
+    job = orch.create_job("Nonexistent App", None)
+    orch.build(job)
     with pytest.raises(NotReady):
         orch.connection_test(job)
+    assert vendor_factory.calls == []
 
 
 def test_connection_test_over_the_api(orch, vendor_factory):

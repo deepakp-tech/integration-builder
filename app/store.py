@@ -20,6 +20,8 @@ TABLES: dict[str, str] = {
             content_hash TEXT,
             spec_hash TEXT,
             results_json TEXT,
+            reads_json TEXT,
+            faults_json TEXT,
             failure_json TEXT,
             model_input_tokens INTEGER NOT NULL DEFAULT 0,
             model_output_tokens INTEGER NOT NULL DEFAULT 0,

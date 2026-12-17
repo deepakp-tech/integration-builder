@@ -37,6 +37,7 @@ def test_reads_and_token_do_not_wait_for_the_build(orch):
         assert quickly(orch.list_jobs)[0]["id"] == job
         assert quickly(lambda: orch.detail(job))["job"]["id"] == job
         assert quickly(lambda: orch.submit_token(job, TOKEN)) == "connected"
+        assert quickly(lambda: orch.connection_test(job))["token_role"] == "admin"
     finally:
         release.set()
         builder.join(10)

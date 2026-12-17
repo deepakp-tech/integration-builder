@@ -16,6 +16,8 @@ JOB_KEYS = {
     "token_status",
     "steps",
     "usage",
+    "reads",
+    "faults",
     "created_at",
     "updated_at",
 }

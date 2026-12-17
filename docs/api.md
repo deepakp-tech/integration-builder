@@ -87,7 +87,7 @@ List jobs, newest first. Query: `limit` (default 50).
 Response `200`:
 
 ```json
-{ "jobs": [ { "id": "job_8f2c", "app_name": "Calendly", "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "docs_url": null, "steps": [], "usage": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" } ] }
+{ "jobs": [ { "id": "job_8f2c", "app_name": "Calendly", "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "docs_url": null, "steps": [], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" } ] }
 ```
 
 An empty list is `{"jobs": []}`.
@@ -97,8 +97,20 @@ An empty list is `{"jobs": []}`.
 Response `200`: a `Job`. `404` if the job does not exist.
 
 ```json
-{ "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "TESTING", "message": "Running a small test against Calendly.", "next_step": "Wait for the test to finish.", "token_status": "connected", "steps": [ { "seq": 6, "name": "testing", "label": "Running a small test against Calendly", "status": "started" } ], "usage": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:10:00Z" }
+{ "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "TESTING", "message": "Running a small test against Calendly.", "next_step": "Wait for the test to finish.", "token_status": "connected", "steps": [ { "seq": 6, "name": "testing", "label": "Running a small test against Calendly", "status": "started" } ], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:10:00Z" }
 ```
+
+Every `Job` carries `reads` and `faults`. `reads` counts what the latest test run has read so far,
+per entity; it is `[]` before anything is read, and `records` is `null` (not `0`) for an entity with
+no successful page:
+
+```json
+[ { "entity": "members", "label": "Members", "pages": 2, "records": 3 } ]
+```
+
+`faults` is the fault suite (same shape as in `/results`) as soon as it has run, including for
+`HELD_FOR_REVIEW` jobs; `null` until then. A job held by a harness check before the suite runs has
+`faults` `null`.
 
 Every `Job` carries `steps` (each with a plain `label`; `status` is `"started"`, `"done"` or
 `"failed"`) and `usage`, the usage-metrics summary, which is `null` until a test run has produced
@@ -136,8 +148,9 @@ Response `200`:
 
 ### `POST /jobs/{id}/connection-test`
 
-Check the stored token with the vendor. Allowed before plan approval, once the plan is ready
-(`409` `"not_ready"` before that or on a finished job). It makes two GET requests only: the
+Check the stored token with the vendor. Allowed as soon as a token is submitted, including while
+the plan is still being built (`409` `"not_ready"` on a finished job). The requests are fixed and
+don't depend on the plan. It makes two GET requests only: the
 current-user call (`/users/me`) and that user's own membership lookup
 (`/organization_memberships?user=<me>&organization=<org>` for Calendly). Both go through the egress
 guard and are tagged `connection_test` in the egress log and in Job detail; before Approval 1 they
@@ -167,8 +180,8 @@ read, `ok` is `false` and `token_role` is `null` (unknown, never `"user"`) with 
 a rejected token is dropped and `token_status` becomes `"rejected"`. With no token stored, nothing
 is sent: `ok: false`, `technical: null`. The status appears only in `technical`.
 
-The role check is implemented for Calendly only; for other apps nothing is sent and `token_role`
-is `null`. Connection tests don't count toward the job's step budget, but each job allows at most
+The role check is implemented for Calendly only. Nothing is sent, and `token_role` is `null`, for
+other apps or when the job's `docs_url` is not on `calendly.com`. Connection tests don't count toward the job's step budget, but each job allows at most
 5: after that the server answers `429` with `error.code` `"too_many_connection_tests"` and a plain
 `message`, and sends nothing.
 
@@ -329,7 +342,7 @@ Response `200`:
 
 ```json
 {
-  "job": { "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "steps": [], "usage": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
+  "job": { "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "steps": [], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
   "steps": [ { "seq": 1, "name": "ingest", "status": "done", "started_at": "2026-12-17T09:00:00Z", "ended_at": "2026-12-17T09:00:20Z" } ],
   "requests": [ { "at": "2026-12-17T09:12:01Z", "allowed": true, "tag": "test_run", "reason": "Read-only request to Calendly.", "technical": { "method": "GET", "path": "/organization_memberships", "status": 200 } } ],
   "config": { "result": "supported" },

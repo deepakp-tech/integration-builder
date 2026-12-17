@@ -29,8 +29,9 @@ from typing import Any
 import httpx
 
 from app.approvals import count_check, parse_expected, record_approval, valid_approvals
-from app.connection import check_token
+from app.connection import check_token, connection_profile
 from app.people import invitation_steps, member_steps
+from app.progress import watch_reads
 from app.states import TERMINAL, JobState, check_transition
 from app.tokens import InvalidTokenFormat, TokenStore
 from builder.discover import APPS_FILE, NEEDS_SPEC_MESSAGE, NeedsSpec, discover
@@ -301,6 +302,7 @@ class Orchestrator:
         self.conn, self.deps, self.tokens = conn, deps, tokens
         self._db = threading.RLock()
         self._job_locks: dict[str, threading.RLock] = {}
+        self._check_locks: dict[str, threading.Lock] = {}
 
     # --- rows --------------------------------------------------------------------------
 
@@ -718,19 +720,16 @@ class Orchestrator:
     # --- public: connection test ------------------------------------------------------
 
     def connection_test(self, job_id: str) -> dict[str, Any]:
-        """Check the token with the vendor: allowed before plan approval, two GETs only."""
-        early = (S.NEW, S.INGESTING, S.PROFILING, S.VERIFYING)
-        if self._row(job_id)["state"] in early:  # don't wait for the running build
-            raise NotReady("The connection can be tested once the plan is ready.")
-        return self._connection_test(job_id)
+        """Check the token with the vendor: two fixed GETs that need no plan. It takes its own
+        lock, so it answers while the build is still running."""
+        with self._db:
+            lock = self._check_locks.setdefault(job_id, threading.Lock())
+        with lock:
+            return self._connection_test(job_id)
 
-    @_per_job
     def _connection_test(self, job_id: str) -> dict[str, Any]:
         row = self._row(job_id)
-        profile = self._config(job_id)
-        if profile is None or row["code"] is None:
-            raise NotReady("The connection can be tested once the plan is ready.")
-        if JobState(row["state"]) in TERMINAL:
+        if JobState(row["state"]) in TERMINAL or row["state"] == S.NEEDS_REVIEW:
             raise NotReady("This build has finished.")
         app = row["app_name"]
         with self._db:
@@ -745,12 +744,21 @@ class Orchestrator:
                 " token again."
             )
         token = self.tokens.get(job_id)
+        profile = connection_profile(_app_id(app), row["docs_url"])
         if token is None:
             return {
                 "ok": False,
                 "token_role": None,
                 "message": "Add a token first.",
                 "next_step": "Add a token to test the connection.",
+                "technical": None,
+            }
+        if profile is None:
+            return {
+                "ok": False,
+                "token_role": None,
+                "message": f"We can't check this token against {app} before the test run.",
+                "next_step": "Continue: the test run checks it.",
                 "technical": None,
             }
         with self._step(job_id, "connection_test") as d:
@@ -850,6 +858,12 @@ class Orchestrator:
                 client = self.deps.vendor_client(profile["base_url"], token, self._job_dir(job_id))
                 del token
                 _tag(client, "test_run")
+                self._update(job_id, reads_json=None, faults_json=None)
+                watch_reads(
+                    client,
+                    with_page_size(profile),
+                    lambda reads: self._update(job_id, reads_json=json.dumps(reads)),
+                )
                 out = run_job(
                     with_page_size(profile),
                     client,
@@ -889,6 +903,7 @@ class Orchestrator:
                         rng=self.deps.rng,
                     )
                     d["results"] = {f["name"]: f["result"] for f in faults}
+                    self._update(job_id, faults_json=json.dumps(faults))
         except BudgetExceeded as e:
             self._fail(job_id, "budget_exceeded", {"budget": e.budget, **e.details})
             return
@@ -1212,6 +1227,8 @@ class Orchestrator:
                 for step in self._steps(job_id)
             ],
             "usage": json.loads(r["results_json"] or "{}").get("usage"),
+            "reads": json.loads(r["reads_json"] or "[]"),
+            "faults": json.loads(r["faults_json"] or "null"),
             "created_at": r["created_at"],
             "updated_at": r["updated_at"],
         }
