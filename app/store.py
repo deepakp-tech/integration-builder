@@ -23,6 +23,7 @@ TABLES: dict[str, str] = {
             reads_json TEXT,
             faults_json TEXT,
             failure_json TEXT,
+            source TEXT,
             model_input_tokens INTEGER NOT NULL DEFAULT 0,
             model_output_tokens INTEGER NOT NULL DEFAULT 0,
             cost_usd REAL NOT NULL DEFAULT 0,
@@ -60,6 +61,7 @@ TABLES: dict[str, str] = {
             code_path TEXT,
             content_hash TEXT NOT NULL,
             spec_hash TEXT,
+            source TEXT,
             created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
             UNIQUE (app_id, version)
         )""",

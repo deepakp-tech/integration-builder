@@ -351,6 +351,9 @@ Job detail for engineers and curious admins. Technical fields are allowed here. 
 every connection test (`tag` `"connection_test"`) and then the latest test run (`"test_run"`);
 fault-suite replays are not vendor requests and are not listed.
 
+`source` is `null` for a connector the model built, and `"engineer-corrected"` for one saved by
+`scripts/seed_connector.py` or reused from it. The seed's own record is left out of `GET /jobs`.
+
 `hold` is `null` unless a data check held the job (`HELD_FOR_REVIEW`). Then it lists why, one entry
 per check and entity: `{ "check": "required_field", "entity": "invitations", "message": "Some
 invitations records are missing the field $.uri (needed for source_user_id)." }`. `check` is
@@ -362,7 +365,7 @@ Response `200`:
 
 ```json
 {
-  "hold": null, "job": { "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "steps": [], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
+  "hold": null, "source": null, "job": { "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "steps": [], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
   "steps": [ { "seq": 1, "name": "ingest", "status": "done", "started_at": "2026-12-17T09:00:00Z", "ended_at": "2026-12-17T09:00:20Z" } ],
   "requests": [ { "at": "2026-12-17T09:12:01Z", "allowed": true, "tag": "test_run", "reason": "Read-only request to Calendly.", "technical": { "method": "GET", "path": "/organization_memberships", "status": 200 } } ],
   "config": { "result": "supported" },

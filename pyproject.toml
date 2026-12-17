@@ -12,6 +12,7 @@ dependencies = [
   "jsonschema>=4.21",
   "pyyaml>=6",
   "fastapi>=0.110",
+  "uvicorn>=0.30",
 ]
 
 [project.optional-dependencies]

@@ -64,6 +64,9 @@ export default function Detail() {
         </Section>
       )}
       <Section id="profile" title={copy.profile}>
+        {data.source && (
+          <p className="mb-3 text-sm">{copy.source}: <span className="mono">{data.source}</span></p>
+        )}
         {data.config ? <pre className={code}>{JSON.stringify(data.config, null, 2)}</pre> : none}
       </Section>
       <Section id="code" title={copy.code}>

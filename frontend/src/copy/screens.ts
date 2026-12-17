@@ -182,6 +182,7 @@ export const detail = {
   requests: 'Requests',
   checks: 'Verification checks',
   checksNone: 'Check results are available once a test run has finished and passed.',
+  source: 'Connector source',
   usage: 'Model tokens and cost',
   input: 'Input tokens',
   output: 'Output tokens',

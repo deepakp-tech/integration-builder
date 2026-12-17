@@ -54,6 +54,7 @@ from schema import Coverage, EntityResult, TokenRole, stable_id
 log = logging.getLogger("app.orchestrator")
 S = JobState
 CONNECTOR_VERSION = "v1"
+SEEDED = "connector_seeded"  # a record holding a seeded connector, not a build
 MAX_CONNECTION_TESTS = 5  # per job; connection tests don't count toward the step budget
 HELD_FAULT_MESSAGE = (
     "One of our safety tests failed, so an engineer will check this before it goes live."
@@ -593,7 +594,7 @@ class Orchestrator:
     def _approved_connector(self, app_id: str, spec_hash: str) -> sqlite3.Row | None:
         """The newest connector of this app and spec whose job reached READY, if intact."""
         rows = self.conn.execute(
-            "SELECT c.config_json, c.content_hash, j.code FROM connectors c"
+            "SELECT c.config_json, c.content_hash, c.source, j.code FROM connectors c"
             " JOIN jobs j ON j.id = c.job_id"
             " WHERE c.app_id = ? AND c.spec_hash = ? AND j.state = ? ORDER BY c.id DESC",
             (app_id, spec_hash, S.READY.value),
@@ -613,6 +614,7 @@ class Orchestrator:
             config_json=connector["config_json"],
             code=connector["code"],
             content_hash=connector["content_hash"],
+            source=connector["source"],
         )
         notice = _reuse_notice(self._row(job_id)["app_name"])
         self._transition(
@@ -1228,7 +1230,7 @@ class Orchestrator:
         with self.conn:
             self.conn.execute(
                 "INSERT INTO connectors (job_id, app_id, version, config_json, code_path,"
-                " content_hash, spec_hash) VALUES (?, ?, ?, ?, ?, ?, ?)",
+                " content_hash, spec_hash, source) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     job_id,
                     _app_id(row["app_name"]),
@@ -1237,6 +1239,7 @@ class Orchestrator:
                     str(code_path),
                     content_hash,
                     row["spec_hash"],
+                    row["source"],
                 ),
             )
 
@@ -1272,7 +1275,9 @@ class Orchestrator:
     @_locked
     def list_jobs(self, limit: int = 50) -> list[dict[str, Any]]:
         rows = self.conn.execute(
-            "SELECT id FROM jobs ORDER BY created_at DESC, rowid DESC LIMIT ?", (limit,)
+            "SELECT id FROM jobs WHERE state_reason IS NOT ?"
+            " ORDER BY created_at DESC, rowid DESC LIMIT ?",
+            (SEEDED, limit),
         ).fetchall()
         return [self.get_job(r["id"]) for r in rows]
 
@@ -1289,6 +1294,7 @@ class Orchestrator:
         return {
             "job": self.get_job(job_id),
             "hold": failure.get("reasons") if held else None,
+            "source": row["source"],
             "steps": [
                 {k: s[k] for k in ("seq", "name", "status", "started_at", "ended_at")}
                 for s in steps
