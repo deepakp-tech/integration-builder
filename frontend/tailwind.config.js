@@ -1,0 +1,31 @@
+// The theme points at the variables in src/styles/tokens.css. `colors` replaces (not extends)
+// Tailwind's, so the default palette is gone.
+const colour = (name) => `var(--${name})`;
+const names = [
+  'ink', 'ink-2', 'ink-3', 'line', 'line-2', 'canvas', 'paper', 'sunken', 'night', 'night-2',
+  'night-text', 'harbor', 'harbor-2', 'harbor-soft', 'moss', 'moss-soft', 'moss-ink', 'moss-line',
+  'ochre', 'ochre-soft', 'ochre-ink', 'ochre-line', 'brick', 'brick-soft', 'brick-ink', 'brick-line',
+];
+
+/** @type {import('tailwindcss').Config} */
+export default {
+  content: ['./index.html', './src/**/*.{ts,tsx}'],
+  theme: {
+    colors: {
+      transparent: 'transparent',
+      current: 'currentColor',
+      ...Object.fromEntries(names.map((n) => [n, colour(n)])),
+    },
+    borderRadius: { none: '0', safety: '6px', sm: colour('r-sm'), md: colour('r-md'), lg: colour('r-lg'), full: '999px' },
+    boxShadow: { none: 'none', lift: colour('lift'), focus: colour('focus') },
+    fontFamily: { sans: colour('sans'), mono: colour('mono') },
+    extend: {
+      width: { sidebar: '232px' },
+      height: { hair: '3px' },
+      borderWidth: { 3: '3px' },
+      transitionDuration: { 1: colour('dur-1'), 2: colour('dur-2'), 3: colour('dur-3') },
+      transitionTimingFunction: { token: colour('ease') },
+    },
+  },
+  plugins: [],
+};
