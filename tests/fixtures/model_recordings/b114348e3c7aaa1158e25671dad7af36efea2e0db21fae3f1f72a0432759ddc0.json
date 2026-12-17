@@ -1,0 +1,228 @@
+{
+  "input_tokens": 5911,
+  "output_tokens": 2697,
+  "response": {
+    "auth": {
+      "required_scopes": [],
+      "token_kinds": [
+        "oauth2"
+      ],
+      "type": "bearer"
+    },
+    "base_url": "https://api.calendly.com",
+    "capabilities": {
+      "coverage": "full",
+      "has_last_active": false,
+      "usage_is_proxy": true
+    },
+    "mappings": {
+      "UsageMetric": [
+        {
+          "reason": "User associated with the event.",
+          "source": "$.event_memberships[0].user",
+          "step": "events",
+          "target": "user_ref",
+          "transform": "identity"
+        },
+        {
+          "reason": "Metric name for scheduled events.",
+          "step": "events",
+          "target": "metric",
+          "transform": {
+            "const": "events"
+          }
+        },
+        {
+          "reason": "Count each event as one usage.",
+          "step": "events",
+          "target": "value",
+          "transform": "count"
+        },
+        {
+          "reason": "Start of the day for the event.",
+          "source": "$.start_time",
+          "step": "events",
+          "target": "period_start",
+          "transform": "day_start_utc"
+        },
+        {
+          "reason": "End time of the event.",
+          "source": "$.end_time",
+          "step": "events",
+          "target": "period_end",
+          "transform": "parse_datetime_utc"
+        },
+        {
+          "reason": "Usage derived from events endpoint.",
+          "step": "events",
+          "target": "is_proxy",
+          "transform": {
+            "const": true
+          }
+        }
+      ],
+      "User": [
+        {
+          "reason": "Member user identifier.",
+          "source": "$.user.uri",
+          "step": "members",
+          "target": "source_user_id",
+          "transform": "identity"
+        },
+        {
+          "reason": "Member email.",
+          "source": "$.user.email",
+          "step": "members",
+          "target": "email",
+          "transform": "lowercase"
+        },
+        {
+          "reason": "Member name.",
+          "source": "$.user.name",
+          "step": "members",
+          "target": "display_name",
+          "transform": "identity"
+        },
+        {
+          "reason": "Active members are joined.",
+          "step": "members",
+          "target": "status",
+          "transform": {
+            "const": "active"
+          }
+        },
+        {
+          "reason": "Vendor role as provided.",
+          "source": "$.role",
+          "step": "members",
+          "target": "role_raw",
+          "transform": "identity"
+        },
+        {
+          "reason": "Map vendor role to standard roles.",
+          "source": "$.role",
+          "step": "members",
+          "target": "role",
+          "transform": {
+            "default": "unknown",
+            "map": {
+              "admin": "admin",
+              "owner": "admin",
+              "user": "member"
+            }
+          }
+        },
+        {
+          "reason": "When the member was created.",
+          "source": "$.user.created_at",
+          "step": "members",
+          "target": "created_at",
+          "transform": "parse_datetime_utc"
+        },
+        {
+          "reason": "Invitation identifier.",
+          "source": "$.uri",
+          "step": "invitations",
+          "target": "source_user_id",
+          "transform": "identity"
+        },
+        {
+          "reason": "Invitation email.",
+          "source": "$.email",
+          "step": "invitations",
+          "target": "email",
+          "transform": "lowercase"
+        },
+        {
+          "reason": "Invitation pending.",
+          "step": "invitations",
+          "target": "status",
+          "transform": {
+            "const": "invited"
+          }
+        },
+        {
+          "reason": "No role information for invitations.",
+          "step": "invitations",
+          "target": "role",
+          "transform": {
+            "const": "unknown"
+          }
+        },
+        {
+          "reason": "When the invitation was sent.",
+          "source": "$.created_at",
+          "step": "invitations",
+          "target": "created_at",
+          "transform": "parse_datetime_utc"
+        }
+      ]
+    },
+    "pagination": {
+      "next": "$.pagination.next_page",
+      "page_size_param": "count",
+      "sandbox_page_size": 1,
+      "strategy": "cursor_next_url"
+    },
+    "rate_limit": {
+      "budget_fraction": 0.2,
+      "limit_header": null,
+      "reset_header": null
+    },
+    "result": "supported",
+    "steps": [
+      {
+        "bind_as": "self",
+        "extract": "$.resource",
+        "id": "whoami",
+        "method": "GET",
+        "on_403": "fail",
+        "paginate": false,
+        "params": {},
+        "path": "/users/me",
+        "path_bindings": {}
+      },
+      {
+        "bind_as": null,
+        "extract": "$.collection[*]",
+        "id": "members",
+        "method": "GET",
+        "on_403": "mark_forbidden",
+        "paginate": true,
+        "params": {
+          "organization": "{self.current_organization}"
+        },
+        "path": "/organization_memberships",
+        "path_bindings": {}
+      },
+      {
+        "bind_as": null,
+        "extract": "$.collection[*]",
+        "id": "invitations",
+        "method": "GET",
+        "on_403": "mark_forbidden",
+        "paginate": true,
+        "params": {},
+        "path": "/organizations/{uuid}/invitations",
+        "path_bindings": {
+          "uuid": "self.current_organization"
+        }
+      },
+      {
+        "bind_as": null,
+        "extract": "$.collection[*]",
+        "id": "events",
+        "method": "GET",
+        "on_403": "mark_forbidden",
+        "paginate": true,
+        "params": {
+          "max_start_time": "{window.end}",
+          "min_start_time": "{window.start}",
+          "organization": "{self.current_organization}"
+        },
+        "path": "/scheduled_events",
+        "path_bindings": {}
+      }
+    ]
+  }
+}

@@ -2,6 +2,7 @@ import json
 import logging
 import os
 
+import httpx
 import pytest
 
 from model import adapter
@@ -270,3 +271,28 @@ def test_groq_live_fallback(monkeypatch, caplog):
     assert usage.provider == "groq" and usage.fallback_used is True
     assert usage.input_tokens > 0
     assert "model_fallback" in [r["event"] for r in _log_records(caplog)]
+
+
+def test_gemini_sends_schema_with_defs_and_refs_intact(monkeypatch):
+    from model.providers import gemini
+
+    schema = {
+        "type": "object",
+        "additionalProperties": False,
+        "properties": {"a": {"$ref": "#/$defs/x"}},
+        "$defs": {"x": {"type": "string"}},
+    }
+    sent = {}
+
+    def post(url, **kwargs):
+        sent.update(kwargs["json"])
+        body = {"candidates": [{"content": {"parts": [{"text": '{"a": "b"}'}]}}]}
+        return httpx.Response(200, json=body)
+
+    monkeypatch.setattr(gemini.httpx, "post", post)
+    obj, _, _ = gemini.GeminiProvider("m", "k").complete("p", schema)
+    assert obj == {"a": "b"}
+    config = sent["generationConfig"]
+    assert config["responseJsonSchema"] == schema
+    assert "responseSchema" not in config
+    assert config["responseMimeType"] == "application/json"

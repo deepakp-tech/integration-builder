@@ -21,7 +21,7 @@ py-modules = ["schema"]
 packages = ["model", "model.providers", "builder", "app", "ce_runtime"]
 
 [tool.setuptools.package-data]
-builder = ["profile_schema.json"]
+builder = ["profile_schema.json", "prompts/*.md"]
 
 [tool.ruff]
 line-length = 100

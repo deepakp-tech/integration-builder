@@ -1,4 +1,7 @@
-"""Gemini via the REST API in schema mode (generationConfig.responseSchema)."""
+"""Gemini via the REST API in schema mode (generationConfig.responseJsonSchema).
+
+The schema is sent as written ($defs/$ref intact); the adapter validates the output in full.
+"""
 
 import json
 from typing import Any
@@ -8,17 +11,6 @@ import httpx
 from model.adapter import ProviderError
 
 BASE = "https://generativelanguage.googleapis.com/v1beta/models"
-# responseSchema takes an OpenAPI subset; these JSON Schema keywords are not accepted.
-# The adapter still validates the output against the caller's full schema.
-_UNSUPPORTED = {"additionalProperties", "$schema", "$id", "$defs", "title", "const", "if", "then"}
-
-
-def to_response_schema(schema: Any) -> Any:
-    if isinstance(schema, dict):
-        return {k: to_response_schema(v) for k, v in schema.items() if k not in _UNSUPPORTED}
-    if isinstance(schema, list):
-        return [to_response_schema(v) for v in schema]
-    return schema
 
 
 class GeminiProvider:
@@ -34,7 +26,7 @@ class GeminiProvider:
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {
                 "responseMimeType": "application/json",
-                "responseSchema": to_response_schema(json_schema),
+                "responseJsonSchema": json_schema,
                 "temperature": 0,
             },
         }

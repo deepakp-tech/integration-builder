@@ -21,7 +21,7 @@ def _scrub(value: Any) -> str:
     return "[redacted]" if _SECRET.search(text) else text[:MAX_EXAMPLE_CHARS]
 
 
-def _merge(index: SpecIndex, schema: Any) -> dict[str, Any]:
+def merge_schema(index: SpecIndex, schema: Any) -> dict[str, Any]:
     """Deref and flatten allOf/oneOf/anyOf into one schema."""
     schema = index.deref(schema) or {}
     combined = [s for k in ("allOf", "oneOf", "anyOf") for s in schema.get(k, [])]
@@ -30,7 +30,7 @@ def _merge(index: SpecIndex, schema: Any) -> dict[str, Any]:
     out = {k: v for k, v in schema.items() if k not in ("allOf", "oneOf", "anyOf")}
     types: list[str] = []
     for part in combined:
-        part = _merge(index, part)
+        part = merge_schema(index, part)
         out.setdefault("properties", {}).update(part.get("properties", {}))
         kind = part.get("type")
         types += kind if isinstance(kind, list) else [kind] if kind else []
@@ -63,7 +63,7 @@ def _shape(index: SpecIndex, schema: Any, seen: tuple[str, ...] = (), depth: int
         if ref in seen:
             return "object (recursive)"
         seen = (*seen, ref)
-    schema = _merge(index, schema)
+    schema = merge_schema(index, schema)
     if depth >= MAX_DEPTH:
         return "..."
     if schema.get("properties"):
@@ -76,7 +76,7 @@ def _shape(index: SpecIndex, schema: Any, seen: tuple[str, ...] = (), depth: int
 
 
 def _parameter(index: SpecIndex, param: dict[str, Any]) -> dict[str, Any]:
-    schema = _merge(index, param.get("schema") or param)
+    schema = merge_schema(index, param.get("schema") or param)
     out = {"name": param["name"], "in": param["in"], "type": _leaf(schema)}
     if param.get("required"):
         out["required"] = True
