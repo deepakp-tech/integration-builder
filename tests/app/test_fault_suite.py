@@ -65,3 +65,41 @@ def test_no_fault_suite_when_the_test_run_fails(make_orchestrator, recordings):
     assert orch.get_job(job)["state"] == "FAILED"
     names = [s["name"] for s in orch.detail(job)["steps"]]
     assert "fault_suite" not in names
+
+
+def _with_result(monkeypatch, name: str, result: str) -> None:
+    import app.orchestrator as orch_mod
+
+    real = orch_mod.run_fault_suite
+
+    def patched(*a, **kw):
+        out = real(*a, **kw)
+        for f in out:
+            if f["name"] == name:
+                f["result"], f["message"] = result, "Forced for this test."
+        return out
+
+    monkeypatch.setattr(orch_mod, "run_fault_suite", patched)
+
+
+def test_a_failed_fault_case_holds_the_job_for_review(orch, monkeypatch):
+    _with_result(monkeypatch, "repeated_cursor", "failed")
+    job = to_plan(orch)
+    approve_and_test(orch, job)
+    row = orch.get_job(job)
+    assert row["state"] == "HELD_FOR_REVIEW"
+    assert row["message"] == (
+        "One of our safety tests failed, so an engineer will check this before it goes live."
+    )
+    assert orch.published(job) is None
+    failure = orch.conn.execute("SELECT failure_json FROM jobs WHERE id=?", (job,)).fetchone()[0]
+    assert "repeated_cursor" in failure
+
+
+def test_a_not_tried_fault_case_does_not_hold_the_job(orch, monkeypatch):
+    _with_result(monkeypatch, "rate_limited", "not_tried")
+    job = to_plan(orch)
+    approve_and_test(orch, job)
+    assert orch.get_job(job)["state"] == "AWAITING_RESULTS_APPROVAL"
+    faults = {f["name"]: f["result"] for f in orch.results(job)["faults"]}
+    assert faults["rate_limited"] == "not_tried"  # still shown in the results

@@ -147,6 +147,11 @@ read, `ok` is `false` and `token_role` is `null` (unknown, never `"user"`) with 
 a rejected token is dropped and `token_status` becomes `"rejected"`. With no token stored, nothing
 is sent: `ok: false`, `technical: null`. The status appears only in `technical`.
 
+The role check is implemented for Calendly only; for other apps nothing is sent and `token_role`
+is `null`. Connection tests don't count toward the job's step budget, but each job allows at most
+5: after that the server answers `429` with `error.code` `"too_many_connection_tests"` and a plain
+`message`, and sends nothing.
+
 ### `GET /jobs/{id}/plan`
 
 The plain-language plan for Approval 1. `409` with `error.code` `"not_ready"` before
@@ -251,6 +256,9 @@ replayed (no vendor calls) through five cases, in this order: `server_error_mid_
 the reset header) and `repeated_cursor`. Each has a plain `label`, the `expected` behaviour, a
 `result` of `"passed"`, `"failed"` or `"not_tried"` (for example, only one page came back) and a
 plain `message`; status codes appear only in `technical`. `"not_tried"` is never counted as passed.
+A `"failed"` case moves the job to `HELD_FOR_REVIEW` ("One of our safety tests failed, so an
+engineer will check this before it goes live."); `"not_tried"` does not hold the job and is shown
+here.
 
 `counts` values are `null` when unknown: a forbidden or failed entity has no count, not `0`. An
 `"unverified"` entity has a count of `0`, meaning 200 with nothing returned.

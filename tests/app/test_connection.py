@@ -5,7 +5,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.api import create_app
-from app.orchestrator import NotReady
+from app.orchestrator import NotReady, TooManyConnectionTests
 from harness.faults import Fault
 from tests.app.conftest import MEMBERS, TOKEN, VendorFactory, record, to_plan
 from tests.runtime.conftest import load
@@ -92,3 +92,44 @@ def test_connection_test_steps_and_detail_show_the_tag(orch):
     assert [s["name"] for s in detail["steps"]][-1] == "connection_test"
     assert [q["tag"] for q in detail["requests"]] == ["connection_test", "connection_test"]
     assert all(q["technical"]["method"] == "GET" for q in detail["requests"])
+
+
+def test_connection_tests_do_not_count_toward_the_step_budget(make_orchestrator, vendor_factory):
+    orch = make_orchestrator(vendor_factory, max_steps=7)  # the full flow uses exactly 7 steps
+    job = to_plan(orch)
+    for _ in range(5):
+        assert orch.connection_test(job)["ok"] is True
+    h = orch.plan(job)["content_hash"]
+    orch.approve_plan(job, "approve", h)
+    orch.run_test(job)
+    out = orch.approve_results(job, "approve", h, {"kind": "exact", "value": 3}, None)
+    assert out["job_state"] == "READY"
+
+
+def test_connection_tests_are_capped_at_five_per_job(orch, vendor_factory):
+    job = to_plan(orch)
+    for _ in range(5):
+        orch.connection_test(job)
+    sent = len(vendor_factory.exchanges())
+    with pytest.raises(TooManyConnectionTests) as e:
+        orch.connection_test(job)
+    assert "5" in e.value.message or "five" in e.value.message
+    assert len(vendor_factory.exchanges()) == sent  # refused: nothing sent
+    assert orch.get_job(job)["state"] == "AWAITING_PLAN_APPROVAL"
+    api = TestClient(create_app(orch))
+    r = api.post(f"/api/jobs/{job}/connection-test", json={})
+    assert r.status_code == 429 and r.json()["error"]["code"] == "too_many_connection_tests"
+    assert r.json()["error"]["message"]
+
+
+def test_token_role_is_unknown_for_apps_other_than_calendly(recordings):
+    from app.connection import check_token
+    from ce_runtime.client import Client
+    from tests.app.conftest import calendly_profile
+
+    profile = calendly_profile()
+    profile["base_url"] = "https://api.example.com"
+    client = Client.for_vendor("https://api.calendly.com", mode="replay", recordings_dir=recordings)
+    res = check_token(profile, client)
+    assert res.token_role is None and res.outcome == "unknown"
+    assert res.requests == []  # nothing sent for an app we can't judge

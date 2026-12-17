@@ -47,6 +47,10 @@ from schema import Coverage, EntityResult, TokenRole, stable_id
 log = logging.getLogger("app.orchestrator")
 S = JobState
 CONNECTOR_VERSION = "v1"
+MAX_CONNECTION_TESTS = 5  # per job; connection tests don't count toward the step budget
+HELD_FAULT_MESSAGE = (
+    "One of our safety tests failed, so an engineer will check this before it goes live."
+)
 
 
 # --- errors ------------------------------------------------------------------------------
@@ -87,6 +91,10 @@ class TokenFormatError(OrchestratorError):
 
 class CountMismatch(OrchestratorError):
     status, code = 422, "count_mismatch"
+
+
+class TooManyConnectionTests(OrchestratorError):
+    status, code = 429, "too_many_connection_tests"
 
 
 class BudgetExceeded(Exception):
@@ -277,7 +285,10 @@ class Orchestrator:
         (count,) = self.conn.execute(
             "SELECT count(*) FROM steps WHERE job_id = ?", (job_id,)
         ).fetchone()
-        if count >= self.deps.max_steps:
+        (budgeted,) = self.conn.execute(
+            "SELECT count(*) FROM steps WHERE job_id = ? AND name != 'connection_test'", (job_id,)
+        ).fetchone()
+        if name != "connection_test" and budgeted >= self.deps.max_steps:
             raise BudgetExceeded("steps", {"limit_steps": self.deps.max_steps})
         app = self._row(job_id)["app_name"]
         detail: dict[str, Any] = {"label": LABELS[name].format(app=app)}
@@ -558,6 +569,15 @@ class Orchestrator:
         if JobState(row["state"]) in TERMINAL:
             raise NotReady("This build has finished.")
         app = row["app_name"]
+        (tried,) = self.conn.execute(
+            "SELECT count(*) FROM steps WHERE job_id = ? AND name = 'connection_test'", (job_id,)
+        ).fetchone()
+        if tried >= MAX_CONNECTION_TESTS:
+            raise TooManyConnectionTests(
+                f"You've tested the connection {MAX_CONNECTION_TESTS} times for this build, so"
+                " we've stopped further tests. Continue to the plan: the test run checks the"
+                " token again."
+            )
         token = self.tokens.get(job_id)
         if token is None:
             return {
@@ -567,35 +587,25 @@ class Orchestrator:
                 "next_step": "Add a token to test the connection.",
                 "technical": None,
             }
-        try:
-            with self._step(job_id, "connection_test") as d:
-                client = self.deps.vendor_client(
-                    profile["base_url"], token, self._job_dir(job_id) / "connection_test"
-                )
-                del token
-                _tag(client, "connection_test")
-                res = check_token(profile, client)
-                d["requests"] = [
-                    {
-                        "allowed": True,
-                        "tag": "connection_test",
-                        "reason": f"Read-only check of the token with {app}.",
-                        "technical": t,
-                    }
-                    for t in res.requests
-                ]
-                d["outcome"] = res.outcome
-                if res.token_role is None:
-                    d["_status"] = "failed"
-        except BudgetExceeded as e:
-            self._fail(job_id, "budget_exceeded", {"budget": e.budget, **e.details})
-            return {
-                "ok": False,
-                "token_role": None,
-                "message": FAIL_COPY["budget_exceeded:steps"],
-                "next_step": "A CloudEagle engineer will look at it using the saved trace.",
-                "technical": None,
-            }
+        with self._step(job_id, "connection_test") as d:
+            client = self.deps.vendor_client(
+                profile["base_url"], token, self._job_dir(job_id) / "connection_test"
+            )
+            del token
+            _tag(client, "connection_test")
+            res = check_token(profile, client)
+            d["requests"] = [
+                {
+                    "allowed": True,
+                    "tag": "connection_test",
+                    "reason": f"Read-only check of the token with {app}.",
+                    "technical": t,
+                }
+                for t in res.requests
+            ]
+            d["outcome"] = res.outcome
+            if res.token_role is None:
+                d["_status"] = "failed"
         copy = {
             "admin": (
                 f"Connected as an {app} admin, so the test can read everyone.",
@@ -760,6 +770,13 @@ class Orchestrator:
                     "step": err.checkpoint.step_id if err and err.checkpoint else None,
                 },
             )
+            return
+        failed = [f for f in faults if f["result"] == "failed"]
+        if failed:  # "not_tried" does not hold the job; it stays visible in the results
+            self._update(
+                job_id, failure_json=json.dumps({"outcome": "fault_suite_failed", "faults": failed})
+            )
+            self._transition(job_id, S.HELD_FOR_REVIEW, message=HELD_FAULT_MESSAGE)
             return
         results = self._results(job_id, profile, out, faults)
         self._job_dir(job_id).mkdir(parents=True, exist_ok=True)
