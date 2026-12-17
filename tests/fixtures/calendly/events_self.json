@@ -1,0 +1,42 @@
+{
+  "synthetic": true,
+  "collection": [
+    {
+      "uri": "https://api.calendly.com/scheduled_events/00000000-0000-4000-8000-0000000003e1",
+      "name": "Intro call",
+      "status": "active",
+      "start_time": "2026-12-10T15:00:00.000000Z",
+      "end_time": "2026-12-10T15:30:00.000000Z",
+      "created_at": "2026-12-01T00:00:00.000000Z",
+      "event_memberships": [
+        {
+          "user": "https://api.calendly.com/users/00000000-0000-4000-8000-0000000000b1",
+          "user_email": "redacted@example.com",
+          "user_name": "Redacted"
+        }
+      ]
+    },
+    {
+      "uri": "https://api.calendly.com/scheduled_events/00000000-0000-4000-8000-0000000003e2",
+      "name": "Intro call",
+      "status": "active",
+      "start_time": "2026-12-10T18:00:00.000000Z",
+      "end_time": "2026-12-10T18:30:00.000000Z",
+      "created_at": "2026-12-01T00:00:00.000000Z",
+      "event_memberships": [
+        {
+          "user": "https://api.calendly.com/users/00000000-0000-4000-8000-0000000000b1",
+          "user_email": "redacted@example.com",
+          "user_name": "Redacted"
+        }
+      ]
+    }
+  ],
+  "pagination": {
+    "count": 2,
+    "next_page": null,
+    "next_page_token": null,
+    "previous_page": null,
+    "previous_page_token": null
+  }
+}

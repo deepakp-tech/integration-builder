@@ -1,0 +1,30 @@
+{
+  "synthetic": true,
+  "collection": [
+    {
+      "uri": "https://api.calendly.com/organizations/00000000-0000-4000-8000-00000000000a/invitations/00000000-0000-4000-8000-0000000002c1",
+      "organization": "https://api.calendly.com/organizations/00000000-0000-4000-8000-00000000000a",
+      "email": "dan@example.com",
+      "status": "pending",
+      "created_at": "2026-12-01T08:00:00.000000Z",
+      "updated_at": "2026-12-01T08:00:00.000000Z",
+      "last_sent_at": null
+    },
+    {
+      "uri": "https://api.calendly.com/organizations/00000000-0000-4000-8000-00000000000a/invitations/00000000-0000-4000-8000-0000000002c2",
+      "organization": "https://api.calendly.com/organizations/00000000-0000-4000-8000-00000000000a",
+      "email": "Bob@example.com",
+      "status": "pending",
+      "created_at": "2026-12-02T08:00:00.000000Z",
+      "updated_at": "2026-12-02T08:00:00.000000Z",
+      "last_sent_at": null
+    }
+  ],
+  "pagination": {
+    "count": 2,
+    "next_page": null,
+    "next_page_token": null,
+    "previous_page": null,
+    "previous_page_token": null
+  }
+}

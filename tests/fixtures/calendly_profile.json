@@ -65,7 +65,9 @@
       "path": "/scheduled_events",
       "params": {
         "organization": "{me.current_organization}",
-        "status": "active"
+        "status": "active",
+        "min_start_time": "{window.start}",
+        "max_start_time": "{window.end}"
       },
       "path_bindings": {},
       "paginate": true,
@@ -82,7 +84,9 @@
       "path": "/scheduled_events",
       "params": {
         "user": "{me.uri}",
-        "status": "active"
+        "status": "active",
+        "min_start_time": "{window.start}",
+        "max_start_time": "{window.end}"
       },
       "path_bindings": {},
       "paginate": true,

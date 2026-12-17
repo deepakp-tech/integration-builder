@@ -1,0 +1,27 @@
+{
+  "synthetic": true,
+  "collection": [
+    {
+      "uri": "https://api.calendly.com/organization_memberships/00000000-0000-4000-8000-0000000001b3",
+      "role": "admin",
+      "organization": "https://api.calendly.com/organizations/00000000-0000-4000-8000-00000000000a",
+      "created_at": "2026-03-05T10:00:00.000000Z",
+      "updated_at": "2026-03-05T10:00:00.000000Z",
+      "user": {
+        "uri": "https://api.calendly.com/users/00000000-0000-4000-8000-0000000000b3",
+        "email": "cara@example.com",
+        "name": "Cara Ops",
+        "slug": "cara",
+        "timezone": "Europe/Berlin",
+        "created_at": "2026-03-05T10:00:00.000000Z"
+      }
+    }
+  ],
+  "pagination": {
+    "count": 1,
+    "next_page": null,
+    "next_page_token": null,
+    "previous_page": null,
+    "previous_page_token": null
+  }
+}
