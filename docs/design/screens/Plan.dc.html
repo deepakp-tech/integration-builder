@@ -1,0 +1,102 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Approve the plan</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}.chev{transition:transform 150ms cubic-bezier(.2,.7,.2,1)}@media (prefers-reduced-motion: reduce){.chev{transition:none}}</style>
+</helmet>
+<div class="app shell" style="min-height: 1000px">
+  <dc-import name="Sidebar" active="connectors" min-h="1000px" hint-size="232px,1000px"></dc-import>
+  <main class="main">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 24px">
+      <dc-import name="FlowHeader" stage="plan" title="Approve the plan" app="Calendly" hint-size="100%,190px"></dc-import>
+
+      <section class="raised" aria-labelledby="plan-h" style="max-width: 860px; padding: 28px">
+        <h2 id="plan-h" class="h2">Here's everything we'll read from Calendly</h2>
+        <p class="lede" style="margin-top: 4px">Nothing has been read yet. Approve this plan to start a safe test.</p>
+
+        <ul style="list-style: none; margin: 20px 0; padding: 0; border-top: 1px solid #E3E9EE">
+          <li style="display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid #E3E9EE"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F5F8B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="9" cy="8" r="3.5"></circle><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"></path></svg><div><div style="font-weight: 600">Your list of members</div><div class="small">Each person's name and work email</div></div></li>
+          <li style="display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid #E3E9EE"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F5F8B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"></path></svg><div><div style="font-weight: 600">Their roles</div><div class="small">Owner, admin or member</div></div></li>
+          <li style="display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid #E3E9EE"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F5F8B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><rect x="3" y="5" width="18" height="14" rx="2"></rect><path d="m3 7 9 6 9-6"></path></svg><div><div style="font-weight: 600">Pending invitations</div><div class="small">People invited who haven't joined yet</div></div></li>
+          <li style="display: flex; gap: 14px; padding: 14px 0; border-bottom: 1px solid #E3E9EE"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F5F8B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><rect x="3" y="4" width="18" height="17" rx="2"></rect><path d="M3 9h18M8 2v4M16 2v4"></path></svg><div><div style="font-weight: 600">Meetings from the last 30 days</div><div class="small">Used to estimate who's active, because Calendly doesn't report logins</div></div></li>
+        </ul>
+
+        <div class="banner bn-ok">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><rect x="4" y="11" width="16" height="10" rx="2"></rect><path d="M8 11V7a4 4 0 0 1 8 0v4"></path></svg>
+          <p style="margin: 0"><strong>We cannot create, change or delete anything in your Calendly account.</strong> The safety layer blocks every attempt.</p>
+        </div>
+
+        <button type="button" class="btn btn-quiet" onClick="{{toggleAdv}}" aria-expanded="{{advOpen}}" aria-controls="adv" style="margin-top: 14px; padding-left: 0">
+          <svg class="chev" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true" style="transform: {{chevRot}}"><path d="m9 6 6 6-6 6"></path></svg>
+          Technical details for engineers
+        </button>
+        <sc-if value="{{advShown}}" hint-placeholder-val="{{ false }}">
+          <div id="adv" class="enter" style="overflow-x: auto; margin-top: 8px; border: 1px solid #E3E9EE; border-radius: 8px">
+            <table class="table">
+              <thead><tr><th scope="col">Method</th><th scope="col">Path</th><th scope="col">Permission</th><th scope="col">Spec check</th></tr></thead>
+              <tbody class="mono">
+                <tr><td>GET</td><td>/users/me</td><td>users:read</td><td><span class="badge b-ok">verified</span></td></tr>
+                <tr><td>GET</td><td>/organization_memberships</td><td>organizations:read</td><td><span class="badge b-ok">verified</span></td></tr>
+                <tr><td>GET</td><td>/organizations/{uuid}/invitations</td><td>organizations:read</td><td><span class="badge b-ok">verified</span></td></tr>
+                <tr><td>GET</td><td>/scheduled_events</td><td>scheduled_events:read</td><td><span class="badge b-ok">verified</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </sc-if>
+
+        <div aria-live="polite" style="margin-top: 22px; padding-top: 20px; border-top: 1px solid #E3E9EE">
+          <sc-if value="{{pending}}" hint-placeholder-val="{{ true }}">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+              <button type="button" class="btn btn-quiet" onClick="{{escalate}}" style="padding-left: 0">Something looks wrong? Send to an engineer</button>
+              <button type="button" class="btn btn-primary" onClick="{{approve}}">Approve plan and start safe test</button>
+            </div>
+          </sc-if>
+          <sc-if value="{{approved}}" hint-placeholder-val="{{ false }}">
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap">
+              <div class="seal banner bn-ok" role="status" style="padding: 10px 14px">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"></path><path d="m9 12 2 2 4-4"></path></svg>
+                <div><div style="font-weight: 600">Plan approved</div><div style="font-size: 13px">Sealed to this exact plan. Any change needs your approval again.</div></div>
+              </div>
+              <a href="Progress.dc.html" class="btn btn-primary">Watch the safe test</a>
+            </div>
+          </sc-if>
+          <sc-if value="{{escalated}}" hint-placeholder-val="{{ false }}">
+            <div class="banner bn-info enter" role="status">
+              <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M22 2 11 13M22 2l-7 20-4-9-9-4 20-7z"></path></svg>
+              <div><div style="font-weight: 600">Sent to an engineer</div><div style="font-size: 14px">We've sent them everything they need. You'll get an email when it's ready.</div><button type="button" class="btn btn-quiet" onClick="{{undo}}" style="padding-left: 0; margin-top: 4px">Undo</button></div>
+            </div>
+          </sc-if>
+        </div>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { adv: false, status: 'pending' }; }
+  renderVals() {
+    const s = this.state.status;
+    return {
+      advOpen: this.state.adv ? 'true' : 'false', advShown: this.state.adv,
+      chevRot: this.state.adv ? 'rotate(90deg)' : 'rotate(0deg)',
+      toggleAdv: () => this.setState({ adv: !this.state.adv }),
+      pending: s === 'pending', approved: s === 'approved', escalated: s === 'escalated',
+      approve: () => this.setState({ status: 'approved' }),
+      escalate: () => this.setState({ status: 'escalated' }),
+      undo: () => this.setState({ status: 'pending' })
+    };
+  }
+}
+</script>
+</body>
+</html>

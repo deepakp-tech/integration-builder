@@ -1,0 +1,175 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Person: app usage</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}.fill{transition:width 220ms cubic-bezier(.2,.7,.2,1)}@media (prefers-reduced-motion: reduce){.fill{transition:none}}</style>
+</helmet>
+<div class="app shell" style="min-height: 1440px">
+  <dc-import name="Sidebar" active="people" min-h="1440px" hint-size="232px,1440px"></dc-import>
+  <main class="main">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 24px">
+
+      <div style="display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; flex-wrap: wrap">
+        <div style="display: flex; gap: 16px; align-items: center">
+          <span aria-hidden="true" style="width: 56px; height: 56px; border-radius: 999px; background: #1A2230; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 19px">{{p.initials}}</span>
+          <div>
+            <h1 class="h1">{{p.name}}</h1>
+            <p class="small" style="margin: 4px 0 0; font-size: 14px">{{p.title}}, {{p.team}} team. Reports to {{p.manager}}. {{p.email}}</p>
+          </div>
+        </div>
+        <div style="position: relative; width: 300px; max-width: 100%">
+          <label for="find" class="label">Find a person</label>
+          <input id="find" class="input" type="search" placeholder="Name or email" value="{{query}}" onChange="{{setQuery}}" onFocus="{{openList}}" onBlur="{{closeList}}" aria-expanded="{{listOpen}}" aria-controls="people-list" autocomplete="off">
+          <sc-if value="{{showList}}" hint-placeholder-val="{{ false }}">
+            <ul id="people-list" class="raised enter" style="position: absolute; top: 76px; left: 0; right: 0; z-index: 5; list-style: none; margin: 0; padding: 6px">
+              <sc-for list="{{matches}}" as="m" hint-placeholder-count="3">
+                <li><button type="button" onMouseDown="{{m.pick}}" onClick="{{m.pick}}" style="width: 100%; display: flex; gap: 10px; align-items: center; padding: 8px 10px; border: 0; border-radius: 8px; background: transparent; font: inherit; color: #1A2230; cursor: pointer; text-align: left">
+                  <span aria-hidden="true" style="width: 28px; height: 28px; border-radius: 999px; background: #E3EDF5; color: #174A6D; display: inline-flex; align-items: center; justify-content: center; font-size: 12px; font-weight: 700">{{m.initials}}</span>
+                  <span><span style="display: block; font-weight: 600; font-size: 14px">{{m.name}}</span><span class="small">{{m.title}}</span></span>
+                </button></li>
+              </sc-for>
+              <sc-if value="{{noMatch}}" hint-placeholder-val="{{ false }}"><li class="small" style="padding: 10px">No one matches “{{query}}”. Try part of their email.</li></sc-if>
+            </ul>
+          </sc-if>
+        </div>
+      </div>
+
+      <section aria-label="Summary" class="panel" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+        <div style="padding: 16px 20px"><div class="small">Apps with access</div><div class="num" style="font-size: 24px; font-weight: 650">{{s.access}}</div></div>
+        <div style="padding: 16px 20px; border-left: 1px solid #E3E9EE"><div class="small">Used in last 30 days</div><div class="num" style="font-size: 24px; font-weight: 650">{{s.used}}</div></div>
+        <div style="padding: 16px 20px; border-left: 1px solid #E3E9EE"><div class="small">Not used in 30 days</div><div class="num" style="font-size: 24px; font-weight: 650; color: {{s.unusedInk}}">{{s.unused}}</div></div>
+        <div style="padding: 16px 20px; border-left: 1px solid #E3E9EE"><div class="small">No data yet</div><div class="num" style="font-size: 24px; font-weight: 650">{{s.unknown}}</div><div class="small">Apps not connected, not counted as unused</div></div>
+      </section>
+
+      <sc-if value="{{hasUnused}}" hint-placeholder-val="{{ true }}">
+        <div class="banner bn-warn enter" role="status">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path></svg>
+          <div style="flex: 1"><div style="font-weight: 600">{{unusedTitle}}</div><div style="font-size: 14px">Their licence may be free to reassign. Check with {{p.firstName}} or their manager first.</div></div>
+          <button type="button" class="btn btn-secondary btn-sm">Export for review</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{isNew}}" hint-placeholder-val="{{ false }}">
+        <div class="banner bn-info enter" role="status">
+          <div><div style="font-weight: 600">{{p.firstName}} joined on 9 December</div><div style="font-size: 14px">There's only a week of activity so far, and the Calendly invitation hasn't been accepted yet.</div></div>
+        </div>
+      </sc-if>
+
+      <div style="display: flex; gap: 24px; flex-wrap: wrap; align-items: stretch">
+        <section aria-labelledby="days-h" class="panel" style="flex: 2 1 480px; min-width: 0; padding: 18px 22px">
+          <h2 id="days-h" class="h2">Days active in each app</h2>
+          <p class="small" style="margin: 2px 0 14px">Last 30 days. Hover or focus an app for details.</p>
+          <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px">
+            <sc-for list="{{bars}}" as="b" hint-placeholder-count="8">
+              <li><button type="button" onMouseEnter="{{b.enter}}" onFocus="{{b.enter}}" style="width: 100%; display: grid; grid-template-columns: 150px 1fr 96px; align-items: center; gap: 12px; padding: 6px 8px; border: 0; border-radius: 8px; background: {{b.rowBg}}; font: inherit; color: #1A2230; cursor: default; text-align: left">
+                <span style="font-size: 14px; font-weight: 500">{{b.app}}</span>
+                <span aria-hidden="true" style="height: 10px; border-radius: 4px; background: {{b.track}}; border: {{b.trackBorder}}; box-sizing: border-box"><span class="fill" style="display: block; height: 100%; border-radius: 4px; background: #1F5F8B; width: {{b.pct}}"></span></span>
+                <span class="num" style="font-size: 14px; text-align: right; color: {{b.ink}}">{{b.label}}</span>
+              </button></li>
+            </sc-for>
+          </ul>
+          <p class="small num" role="status" style="margin: 12px 0 0; min-height: 20px; color: #3C4757">{{detail}}</p>
+        </section>
+
+        <section aria-labelledby="cal-h" class="panel" style="flex: 1 1 280px; min-width: 0; padding: 18px 22px">
+          <h2 id="cal-h" class="h2">Activity by day</h2>
+          <p class="small" style="margin: 2px 0 14px">Number of apps used each day, 17 Nov to 16 Dec</p>
+          <div role="img" aria-label="{{calLabel}}" style="display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; max-width: 280px">
+            <span class="small" style="text-align: center">M</span><span class="small" style="text-align: center">T</span><span class="small" style="text-align: center">W</span><span class="small" style="text-align: center">T</span><span class="small" style="text-align: center">F</span><span class="small" style="text-align: center">S</span><span class="small" style="text-align: center">S</span>
+            <sc-for list="{{cal}}" as="c" hint-placeholder-count="35">
+              <span title="{{c.title}}" style="aspect-ratio: 1 / 1; border-radius: 4px; background: {{c.bg}}; border: {{c.border}}; box-sizing: border-box"></span>
+            </sc-for>
+          </div>
+          <div aria-hidden="true" style="display: flex; align-items: center; gap: 6px; margin-top: 14px; font-size: 12px; color: #566170">
+            <span>None</span><span style="width: 14px; height: 14px; border-radius: 3px; background: #EEF2F5; border: 1px solid #E3E9EE; box-sizing: border-box"></span><span style="width: 14px; height: 14px; border-radius: 3px; background: #C7DBEA"></span><span style="width: 14px; height: 14px; border-radius: 3px; background: #7FB2D6"></span><span style="width: 14px; height: 14px; border-radius: 3px; background: #1F5F8B"></span><span>5 or more apps</span>
+          </div>
+        </section>
+      </div>
+
+      <section aria-labelledby="tbl-h" class="panel" style="padding: 18px 22px 8px">
+        <h2 id="tbl-h" class="h2" style="margin-bottom: 6px">{{p.firstName}}'s apps</h2>
+        <div style="overflow-x: auto">
+          <table class="table">
+            <thead><tr><th scope="col">Application</th><th scope="col">Access</th><th scope="col">Last used</th><th scope="col">Status</th><th scope="col">How we know</th></tr></thead>
+            <tbody>
+              <sc-for list="{{bars}}" as="b" hint-placeholder-count="8">
+                <tr><td style="font-weight: 600">{{b.app}}</td><td>{{b.access}}</td><td class="num">{{b.last}}</td><td><span class="badge {{b.tone}}">{{b.status}}</span></td><td class="small">{{b.source}}</td></tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+      </section>
+      <p class="small" style="margin: -8px 0 0">Usage shows whether someone used an app on a given day, never what they did in it.</p>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1440}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { id: 'mei', query: '', open: false, hi: -1 }; }
+  renderVals() {
+    const B = 'Built-in connection', A = 'Built with AI', E = 'Estimated from meetings', U = 'App not connected yet';
+    const P = {
+      mei: { name: 'Mei Lin', firstName: 'Mei', initials: 'ML', title: 'Product designer', team: 'Design', manager: 'Daniel Okafor', email: 'mei@northwind.example', busy: [4, 5, 5, 4, 5, 1, 0],
+        apps: [['Google Workspace', 'User', 30, 'Today', B], ['Slack', 'Member', 28, 'Today', B], ['Figma', 'Editor', 22, 'Yesterday', A], ['Zoom', 'Licensed user', 14, '2 days ago', B], ['Miro', 'Member', 3, '9 days ago', E], ['Calendly', 'Member', 0, '41 days ago', E], ['Notion', 'Member', null, 'Unknown', U], ['Asana', 'Member', null, 'Unknown', U]] },
+      arjun: { name: 'Arjun Rao', firstName: 'Arjun', initials: 'AR', title: 'Sales lead', team: 'Sales', manager: 'Daniel Okafor', email: 'arjun@northwind.example', busy: [5, 6, 5, 6, 4, 1, 1],
+        apps: [['Google Workspace', 'User', 30, 'Today', B], ['Slack', 'Member', 30, 'Today', B], ['Zoom', 'Licensed user', 22, 'Today', B], ['Miro', 'Member', 12, '3 days ago', E], ['Calendly', 'Member', 9, 'Yesterday', E], ['Figma', 'Viewer', 0, '63 days ago', A], ['Notion', 'Member', null, 'Unknown', U], ['Asana', 'Member', null, 'Unknown', U]] },
+      ravi: { name: 'Ravi Menon', firstName: 'Ravi', initials: 'RM', title: 'Account executive', team: 'Sales', manager: 'Arjun Rao', email: 'ravi@northwind.example', busy: [2, 2, 2, 2, 2, 0, 0], isNew: true,
+        apps: [['Google Workspace', 'User', 6, 'Today', B], ['Slack', 'Member', 5, 'Today', B], ['Calendly', 'Invited', 'inv', 'Never', E]] }
+    };
+    const p = P[this.state.id];
+    const hi = this.state.hi;
+    const bars = p.apps.map(([app, access, d, last, source], i) => {
+      const unknown = d === null, inv = d === 'inv', unused = d === 0;
+      return {
+        app, access, last, source,
+        pct: unknown || inv ? '0%' : `${Math.round((d / 30) * 100)}%`,
+        label: unknown ? 'No data yet' : inv ? 'Not joined' : `${d} of 30 days`,
+        ink: unknown || inv || unused ? '#566170' : '#1A2230',
+        track: unknown || inv ? 'transparent' : '#E3E9EE', trackBorder: unknown || inv ? '1px dashed #C3CCD6' : '0',
+        tone: unknown ? 'b-idle' : inv ? 'b-info' : unused ? 'b-warn' : d >= 10 ? 'b-ok' : 'b-info',
+        status: unknown ? 'No data yet' : inv ? 'Invited' : unused ? 'Not used in 30 days' : d >= 10 ? 'Regular use' : 'Occasional use',
+        rowBg: i === hi ? '#F3F6F8' : 'transparent',
+        enter: () => this.setState({ hi: i }),
+        detailText: unknown ? `${app}: no data yet, because this app isn't connected. It isn't counted as unused.` : inv ? `${app}: invited, but hasn't joined yet.` : `${app}: active on ${d} of the last 30 days. Last used ${last.toLowerCase()}. ${source}.`
+      };
+    });
+    const known = p.apps.filter((a) => a[2] !== null && a[2] !== 'inv');
+    const unusedApps = known.filter((a) => a[2] === 0);
+    const shade = (n) => n === 0 ? '#EEF2F5' : n <= 2 ? '#C7DBEA' : n <= 4 ? '#7FB2D6' : '#1F5F8B';
+    const cal = [];
+    for (let i = 0; i < 35; i++) {
+      const dow = i % 7, inRange = i < 30 && !(p.isNew && i < 23);
+      const n = inRange ? Math.max(0, p.busy[dow] - (i % 11 === 3 ? 2 : 0)) : 0;
+      cal.push({ bg: i >= 30 ? 'transparent' : shade(n), border: i >= 30 ? '0' : n === 0 ? '1px solid #E3E9EE' : '0', title: i >= 30 ? '' : `${n} apps used` });
+    }
+    const q = this.state.query.trim().toLowerCase();
+    const list = Object.entries(P).filter(([, v]) => !q || v.name.toLowerCase().includes(q) || v.email.includes(q));
+    return {
+      p, bars,
+      s: { access: p.apps.length, used: known.filter((a) => a[2] > 0).length, unused: unusedApps.length, unusedInk: unusedApps.length ? '#673F00' : '#1A2230', unknown: p.apps.filter((a) => a[2] === null).length },
+      hasUnused: unusedApps.length > 0,
+      unusedTitle: unusedApps.map((a) => `${a[0]}: not used in ${a[3].replace(' ago', '')}`).join('; '),
+      isNew: !!p.isNew,
+      detail: hi >= 0 && bars[hi] ? bars[hi].detailText : ' ',
+      cal, calLabel: `Calendar of daily app use for ${p.name} over the last 30 days`,
+      query: this.state.query, listOpen: this.state.open ? 'true' : 'false', showList: this.state.open,
+      setQuery: (e) => this.setState({ query: e.target.value, open: true }),
+      openList: () => this.setState({ open: true }),
+      closeList: () => setTimeout(() => this.setState({ open: false }), 150),
+      matches: list.map(([id, v]) => ({ name: v.name, title: `${v.title}, ${v.team}`, initials: v.initials, pick: () => this.setState({ id, query: '', open: false, hi: -1 }) })),
+      noMatch: list.length === 0
+    };
+  }
+}
+</script>
+</body>
+</html>

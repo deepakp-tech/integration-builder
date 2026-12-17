@@ -1,0 +1,17 @@
+.git
+.env
+.env.*
+!.env.example
+.venv
+frontend/node_modules
+frontend/dist
+data
+recordings
+*.log
+__pycache__
+.pytest_cache
+.ruff_cache
+*.egg-info
+.DS_Store
+evals
+docs/design/screens

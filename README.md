@@ -22,6 +22,19 @@ set -a; . ./.env; set +a; .venv/bin/uvicorn --factory app.api:app_factory --port
 
 `cp` overwrites an existing `.env`, so skip it if you already have one.
 
+## Deploy on Render
+
+This repo includes a multi-stage [`Dockerfile`](Dockerfile) (builds `frontend/dist` with Node 24, then serves both the UI and API with Python 3.12 + `uvicorn`) and a [`render.yaml`](render.yaml) Blueprint. No core application code is modified.
+
+1. Push the repository to GitHub (`.env` is gitignored and excluded by `.dockerignore`).
+2. In Render, choose **New + → Blueprint** (or **New + → Web Service** with Docker runtime) and connect your GitHub repo.
+3. Set the prompted secret env vars in Render:
+   - `GEMINI_API_KEY` (required for live model extraction)
+   - `GROQ_API_KEY` (optional fallback)
+4. Deploy. Once live, share the `https://<your-service>.onrender.com` URL — `/` serves the Dashboard UI, `/connect` starts live connector builds, and `/api/jobs` is used as the health check.
+
+> **Persistence note:** On Render's free tier, `/app/data` (SQLite) resets on redeploy or instance spin-down. To persist jobs across deploys, upgrade the service plan and attach a Render Persistent Disk mounted at `/app/data`.
+
 Open http://localhost:8000, choose **Connect an app**, name Calendly and paste a Calendly token.
 Review the plan, approve it, watch the test run, check the results and approve them.
 On the progress screen, **Try to change data** shows a write being blocked.

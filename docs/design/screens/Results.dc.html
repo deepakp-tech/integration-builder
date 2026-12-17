@@ -1,0 +1,154 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Approve the results</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}.bar{transition:width 220ms cubic-bezier(.2,.7,.2,1)}@media (prefers-reduced-motion: reduce){.bar{transition:none}}</style>
+</helmet>
+<div class="app shell" style="min-height: 1360px">
+  <dc-import name="Sidebar" active="connectors" min-h="1360px" hint-size="232px,1360px"></dc-import>
+  <main class="main">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 24px">
+      <dc-import name="FlowHeader" stage="{{stage}}" title="We found 16 people. Is this right?" app="Calendly" hint-size="100%,190px"></dc-import>
+
+      <section aria-label="Summary" class="panel" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+        <div style="padding: 16px 20px"><div class="small">Members</div><div class="num" style="font-size: 24px; font-weight: 650">14</div></div>
+        <div style="padding: 16px 20px; border-left: 1px solid #E3E9EE"><div class="small">Pending invitations</div><div class="num" style="font-size: 24px; font-weight: 650">2</div></div>
+        <div style="padding: 16px 20px; border-left: 1px solid #E3E9EE"><div class="small">Active in 30 days</div><div class="num" style="font-size: 24px; font-weight: 650">11 <span class="badge b-warn" style="vertical-align: middle">estimated</span></div><div class="small">From meetings scheduled. Calendly doesn't report logins.</div></div>
+        <div style="padding: 16px 20px; border-left: 1px solid #E3E9EE"><div class="small">Coverage</div><div style="font-size: 18px; font-weight: 650; color: #1E5536; margin-top: 4px">Whole organization</div><div class="small">Owner key</div></div>
+      </section>
+
+      <div style="display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start">
+        <div style="flex: 999 1 560px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+          <section aria-labelledby="ppl-h" class="panel" style="padding: 18px 22px 8px">
+            <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; margin-bottom: 6px"><h2 id="ppl-h" class="h2">10 of 16 people</h2><a href="#all" style="font-size: 14px; font-weight: 500">See all 16</a></div>
+            <div style="overflow-x: auto">
+              <table class="table">
+                <thead><tr><th scope="col">Name</th><th scope="col">Email</th><th scope="col">Role</th><th scope="col">Status</th></tr></thead>
+                <tbody>
+                  <sc-for list="{{people}}" as="p" hint-placeholder-count="10">
+                    <tr><td style="font-weight: 500">{{p.name}}</td><td style="color: #566170">{{p.email}}</td><td>{{p.role}}</td><td><span class="badge {{p.tone}}">{{p.status}}</span></td></tr>
+                  </sc-for>
+                </tbody>
+              </table>
+            </div>
+          </section>
+
+          <section aria-labelledby="map-h" class="panel" style="padding: 18px 22px">
+            <h2 id="map-h" class="h2">How Calendly's labels were translated</h2>
+            <p class="small" style="margin: 2px 0 14px">Select a row to see exactly where it came from.</p>
+            <div style="display: flex; gap: 16px; flex-wrap: wrap">
+              <ul style="flex: 1 1 300px; min-width: 0; list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px">
+                <sc-for list="{{maps}}" as="m" hint-placeholder-count="4">
+                  <li><button type="button" onClick="{{m.pick}}" aria-pressed="{{m.on}}" style="width: 100%; text-align: left; padding: 10px 12px; border-radius: 8px; border: 1px solid {{m.border}}; background: {{m.bg}}; font: inherit; color: inherit; cursor: pointer">
+                    <div style="display: flex; align-items: center; gap: 8px; font-size: 14px"><span class="mono" style="color: #3C4757">{{m.raw}}</span><svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#566170" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"></path></svg><span style="font-weight: 600">{{m.mapped}}</span></div>
+                    <div class="small" style="margin-top: 2px">{{m.reason}}</div>
+                  </button></li>
+                </sc-for>
+              </ul>
+              <div aria-label="What Calendly sent" style="flex: 1 1 260px; min-width: 0; background: #1A2230; color: #C9D3DE; border-radius: 12px; padding: 14px 16px; font-family: 'IBM Plex Mono', monospace; font-size: 12px; line-height: 1.8">
+                <div style="color: #A9B6C4; font-family: 'Public Sans', sans-serif; font-size: 13px; margin-bottom: 6px">What Calendly sent</div>
+                <sc-for list="{{lines}}" as="l" hint-placeholder-count="6">
+                  <div style="padding: 0 6px; border-radius: 4px; background: {{l.bg}}; color: {{l.ink}}; overflow-wrap: anywhere">{{l.text}}</div>
+                </sc-for>
+              </div>
+            </div>
+          </section>
+        </div>
+
+        <aside aria-labelledby="ok-h" class="raised" style="flex: 1 1 320px; min-width: 0; padding: 22px 24px">
+          <h2 id="ok-h" class="h2">Does this match what you expect?</h2>
+          <p class="small" style="margin: 4px 0 14px">Roughly how many people use Calendly at your company? A rough number is fine.</p>
+          <label for="expected" class="label">Expected number of people</label>
+          <input id="expected" class="input" type="number" min="0" inputmode="numeric" value="{{expected}}" onChange="{{setExpected}}" disabled="{{approved}}">
+          <button type="button" class="btn btn-quiet" onClick="{{notSure}}" disabled="{{approved}}" style="padding-left: 0; margin-top: 2px">I'm not sure</button>
+
+          <div style="margin: 12px 0 4px; display: flex; flex-direction: column; gap: 10px">
+            <div><div style="display: flex; justify-content: space-between; font-size: 14px"><span>We found</span><strong class="num">16</strong></div><div style="height: 8px; border-radius: 4px; background: #E3E9EE; margin-top: 4px"><div class="bar" style="height: 8px; border-radius: 4px; background: #1F5F8B; width: {{foundW}}"></div></div></div>
+            <div><div style="display: flex; justify-content: space-between; font-size: 14px"><span>You expected</span><strong class="num">{{expectedLabel}}</strong></div><div style="height: 8px; border-radius: 4px; background: #E3E9EE; margin-top: 4px"><div class="bar" style="height: 8px; border-radius: 4px; background: #8A96A5; width: {{expW}}"></div></div></div>
+          </div>
+          <p class="small" style="margin: 6px 0 0">{{compareNote}}</p>
+
+          <sc-if value="{{mismatch}}" hint-placeholder-val="{{ true }}">
+            <div class="banner bn-warn enter" role="status" style="margin-top: 12px; flex-direction: column; gap: 8px">
+              <div><div style="font-weight: 600">That's quite different from what you expected</div><div style="font-size: 14px">People who left may already be removed in Calendly, or some may use personal accounts. Check the list, then confirm.</div></div>
+              <label style="display: flex; gap: 10px; align-items: flex-start; font-size: 14px; cursor: pointer"><input type="checkbox" checked="{{ack}}" onChange="{{toggleAck}}" disabled="{{approved}}" style="width: 18px; height: 18px; margin: 2px 0 0; accent-color: #9A6200">I've checked and these 16 people are correct</label>
+            </div>
+          </sc-if>
+
+          <div aria-live="polite" style="margin-top: 18px; padding-top: 16px; border-top: 1px solid #E3E9EE">
+            <sc-if value="{{notApproved}}" hint-placeholder-val="{{ true }}">
+              <button type="button" class="btn btn-primary" onClick="{{approve}}" disabled="{{blocked}}" style="width: 100%">Approve and start updates</button>
+              <p class="small" style="margin: 8px 0 0; text-align: center">{{approveHint}}</p>
+              <div style="text-align: center"><a href="#engineer" style="font-size: 14px">Not right? Send to an engineer</a></div>
+            </sc-if>
+            <sc-if value="{{approved}}" hint-placeholder-val="{{ false }}">
+              <div class="seal banner bn-ok" role="status">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"></path><path d="m9 12 2 2 4-4"></path></svg>
+                <div><div style="font-weight: 600">Updates started</div><div style="font-size: 14px">Calendly now updates every 6 hours. Any change to this connection needs your approval again.</div><a href="Main.dc.html" class="btn btn-secondary btn-sm" style="margin-top: 10px">Back to all applications</a></div>
+              </div>
+            </sc-if>
+          </div>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1360}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { sel: 0, expected: '22', ack: false, approved: false }; }
+  renderVals() {
+    const found = 16;
+    const exp = this.state.expected === '' ? null : Number(this.state.expected);
+    const mismatch = exp !== null && Math.abs(found - exp) > Math.max(0.2 * exp, 5);
+    const max = Math.max(found, exp || 0, 1);
+    const people = [
+      ['Priya Sharma','priya@northwind.example','Admin','Active'],['Daniel Okafor','daniel@northwind.example','Admin','Active'],
+      ['Mei Lin','mei@northwind.example','Member','Active'],['Arjun Rao','arjun@northwind.example','Member','Active'],
+      ['Sofia Marquez','sofia@northwind.example','Member','Active'],['Tom Becker','tom@northwind.example','Member','Active'],
+      ['Aisha Khan','aisha@northwind.example','Member','Active'],['Lucas Ferreira','lucas@northwind.example','Member','Active'],
+      ['Hana Sato','hana@northwind.example','Member','Active'],['Ravi Menon','ravi@northwind.example','Not set yet','Invited']
+    ].map(([name, email, role, status]) => ({ name, email, role, status, tone: status === 'Invited' ? 'b-info' : 'b-ok' }));
+    const maps = [
+      { raw: '"owner"', mapped: 'Admin', reason: "Calendly calls them 'Owner'. Here they're shown as 'Admin'." },
+      { raw: '"admin"', mapped: 'Admin', reason: 'Same meaning in both.' },
+      { raw: '"user"', mapped: 'Member', reason: "Calendly's regular users are members here." },
+      { raw: '"pending"', mapped: 'Invited', reason: "Invited but hasn't joined yet." }
+    ];
+    const sel = this.state.sel;
+    const roleVals = ['"owner"', '"admin"', '"user"'];
+    const srcMember = ['{', '  "user": { "name": "Priya Sharma",', '    "email": "priya@northwind.example" },', `  "role": ${roleVals[Math.min(sel, 2)]},`, '  "created_at": "2024-03-11T09:12:44Z"', '}'];
+    const srcInvite = ['{', '  "email": "ravi@northwind.example",', '  "last_sent_at": "2026-12-09T05:31:00Z",', '  "status": "pending",', '  "created_at": "2026-12-09T05:31:00Z"', '}'];
+    const src = sel === 3 ? srcInvite : srcMember;
+    const blocked = mismatch && !this.state.ack;
+    return {
+      stage: this.state.approved ? 'live' : 'review',
+      people,
+      maps: maps.map((m, i) => ({ ...m, on: i === sel ? 'true' : 'false', bg: i === sel ? '#E3EDF5' : '#FFFFFF', border: i === sel ? '#1F5F8B' : '#E3E9EE', pick: () => this.setState({ sel: i }) })),
+      lines: src.map((text, i) => ({ text, bg: i === 3 ? 'rgba(127,178,214,0.22)' : 'transparent', ink: i === 3 ? '#FFFFFF' : '#C9D3DE' })),
+      expected: this.state.expected,
+      expectedLabel: exp === null ? 'Not sure' : String(exp),
+      compareNote: exp === null ? "No problem. We'll skip this check and note it with your approval." : mismatch ? `${Math.abs(found - exp)} people apart.` : 'Close enough to what you expected.',
+      setExpected: (e) => this.setState({ expected: e.target.value, ack: false }),
+      notSure: () => this.setState({ expected: '', ack: false }),
+      foundW: Math.round((found / max) * 100) + '%',
+      expW: exp === null ? '0%' : Math.round((exp / max) * 100) + '%',
+      mismatch, ack: this.state.ack, toggleAck: () => this.setState({ ack: !this.state.ack }),
+      blocked, approveHint: blocked ? 'Confirm the count above to continue.' : 'Starts regular updates from Calendly.',
+      approve: () => this.setState({ approved: true }),
+      approved: this.state.approved, notApproved: !this.state.approved
+    };
+  }
+}
+</script>
+</body>
+</html>

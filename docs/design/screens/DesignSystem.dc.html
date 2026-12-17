@@ -1,0 +1,117 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Design system</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app" style="min-height: 1560px; padding: 40px 48px 56px; box-sizing: border-box">
+  <div style="max-width: 1240px; display: flex; flex-direction: column; gap: 40px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 class="h1">SaaS Manager design system</h1>
+      <p class="lede">One source for colour, type, spacing, depth and motion. Every screen uses these tokens from <span class="mono">tokens.css</span>; Tailwind's theme points at the same variables with its default palette removed.</p>
+    </div>
+
+    <section aria-labelledby="c-h" style="display: flex; flex-direction: column; gap: 14px">
+      <h2 id="c-h" class="h2">Colour</h2>
+      <div style="display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 12px">
+        <div class="panel" style="overflow: hidden"><div style="height: 72px; background: #1A2230"></div><div style="padding: 10px 12px"><div style="font-weight: 600">Slate ink</div><div class="mono">#1A2230</div><div class="small">Text, sidebar, selected tab</div></div></div>
+        <div class="panel" style="overflow: hidden"><div style="height: 72px; background: #E9EEF2; border-bottom: 1px solid #E3E9EE"></div><div style="padding: 10px 12px"><div style="font-weight: 600">Fog</div><div class="mono">#E9EEF2</div><div class="small">App background</div></div></div>
+        <div class="panel" style="overflow: hidden"><div style="height: 72px; background: #1F5F8B"></div><div style="padding: 10px 12px"><div style="font-weight: 600">Harbor</div><div class="mono">#1F5F8B</div><div class="small">Actions, links, live work</div></div></div>
+        <div class="panel" style="overflow: hidden"><div style="height: 72px; background: #2E7D4F"></div><div style="padding: 10px 12px"><div style="font-weight: 600">Moss</div><div class="mono">#2E7D4F</div><div class="small">Verified, connected, done</div></div></div>
+        <div class="panel" style="overflow: hidden"><div style="height: 72px; background: #9A6200"></div><div style="padding: 10px 12px"><div style="font-weight: 600">Ochre</div><div class="mono">#9A6200</div><div class="small">Needs attention, estimates</div></div></div>
+        <div class="panel" style="overflow: hidden"><div style="height: 72px; background: #B3402A"></div><div style="padding: 10px 12px"><div style="font-weight: 600">Brick</div><div class="mono">#B3402A</div><div class="small">Blocked, failed</div></div></div>
+      </div>
+      <p class="small" style="margin: 0">Each status colour has a soft background and a dark ink for text on it. All text passes 4.5:1. Moss, ochre and brick also differ in lightness, so they stay distinct for colour-blind users.</p>
+    </section>
+
+    <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 24px">
+      <section aria-labelledby="t-h" class="panel" style="padding: 20px 22px">
+        <h2 id="t-h" class="h2" style="margin-bottom: 12px">Type: Public Sans</h2>
+        <div style="display: flex; flex-direction: column; gap: 10px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="font-size: 32px; font-weight: 650; letter-spacing: -0.015em; line-height: 1.15">Page title</span><span class="small num">32/37</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="font-size: 24px; font-weight: 650">Key number</span><span class="small num">24/30</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span style="font-size: 18px; font-weight: 600">Section title</span><span class="small num">18/24</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span>Body and controls</span><span class="small num">15/22</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span class="small" style="color: #3C4757">Supporting text</span><span class="small num">13/20</span></div>
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 8px"><span class="mono">GET /users/me</span><span class="small num">Plex Mono 13</span></div>
+        </div>
+        <p class="small" style="margin: 12px 0 0">Mono only for real technical details. Numbers use tabular figures.</p>
+      </section>
+      <section aria-labelledby="s-h" class="panel" style="padding: 20px 22px">
+        <h2 id="s-h" class="h2" style="margin-bottom: 12px">Spacing and shape</h2>
+        <div style="display: flex; flex-direction: column; gap: 8px">
+          <div style="display: flex; align-items: center; gap: 10px"><span class="small num" style="width: 28px">4</span><span style="width: 4px; height: 12px; background: #1F5F8B"></span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span class="small num" style="width: 28px">8</span><span style="width: 8px; height: 12px; background: #1F5F8B"></span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span class="small num" style="width: 28px">16</span><span style="width: 16px; height: 12px; background: #1F5F8B"></span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span class="small num" style="width: 28px">24</span><span style="width: 24px; height: 12px; background: #1F5F8B"></span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span class="small num" style="width: 28px">32</span><span style="width: 32px; height: 12px; background: #1F5F8B"></span></div>
+          <div style="display: flex; align-items: center; gap: 10px"><span class="small num" style="width: 28px">48</span><span style="width: 48px; height: 12px; background: #1F5F8B"></span></div>
+        </div>
+        <div style="display: flex; gap: 12px; margin-top: 16px; flex-wrap: wrap">
+          <div style="width: 64px; height: 44px; border: 1px solid #D3DBE3; border-radius: 4px; display: flex; align-items: center; justify-content: center" class="small">4 field</div>
+          <div style="width: 64px; height: 44px; border: 1px solid #D3DBE3; border-radius: 8px; display: flex; align-items: center; justify-content: center" class="small">8 button</div>
+          <div style="width: 64px; height: 44px; border: 1px solid #D3DBE3; border-radius: 12px; display: flex; align-items: center; justify-content: center" class="small">12 panel</div>
+        </div>
+        <p class="small" style="margin: 12px 0 0">Radius grows with the size of the thing. Flat panels sit on the page; only the one thing to act on is raised.</p>
+      </section>
+      <section aria-labelledby="m-h" class="panel" style="padding: 20px 22px">
+        <h2 id="m-h" class="h2" style="margin-bottom: 12px">Motion</h2>
+        <table class="table" style="font-size: 14px">
+          <tbody>
+            <tr><td style="padding: 8px 0">150 ms</td><td style="padding: 8px 0">Hover, press, toggles</td></tr>
+            <tr><td style="padding: 8px 0">220 ms</td><td style="padding: 8px 0">Messages appearing, bars filling</td></tr>
+            <tr><td style="padding: 8px 0">300 ms</td><td style="padding: 8px 0">Approval seal</td></tr>
+            <tr><td style="padding: 8px 0">Loop</td><td style="padding: 8px 0">Only the live wire while data moves</td></tr>
+          </tbody>
+        </table>
+        <p class="small" style="margin: 12px 0 0">Ease-out curve. Motion only answers an action or shows live work, and stops under reduced motion.</p>
+      </section>
+    </div>
+
+    <section aria-labelledby="k-h" style="display: flex; flex-direction: column; gap: 16px">
+      <h2 id="k-h" class="h2">Components and their states</h2>
+      <div class="panel" style="padding: 20px 22px; display: flex; flex-direction: column; gap: 18px">
+        <div style="display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: center"><span class="small">Primary button</span><div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center"><button type="button" class="btn btn-primary">Default</button><button type="button" class="btn btn-primary is-hover">Hover</button><button type="button" class="btn btn-primary is-focus">Focus</button><button type="button" class="btn btn-primary is-press">Pressed</button><button type="button" class="btn btn-primary" disabled="{{ true }}">Disabled</button><button type="button" class="btn btn-primary" aria-busy="true">Checking…</button></div></div>
+        <div style="display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: center"><span class="small">Secondary, quiet</span><div style="display: flex; gap: 12px; flex-wrap: wrap; align-items: center"><button type="button" class="btn btn-secondary">Secondary</button><button type="button" class="btn btn-secondary is-hover">Hover</button><button type="button" class="btn btn-quiet">Quiet action</button><button type="button" class="btn btn-quiet is-hover">Quiet hover</button><button type="button" class="btn btn-secondary btn-sm">Small</button></div></div>
+        <div style="display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: center"><span class="small">Status badges</span><div style="display: flex; gap: 10px; flex-wrap: wrap"><span class="badge b-ok">Sending data</span><span class="badge b-warn">Paused for review</span><span class="badge b-risk">Failed</span><span class="badge b-info">Partial view</span><span class="badge b-idle">Needs setup</span></div></div>
+        <div style="display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: start"><span class="small" style="padding-top: 12px">Fields</span><div style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px">
+          <div><label class="label" for="f1">Default</label><input id="f1" class="input" value="22"></div>
+          <div><label class="label" for="f2">Focused</label><input id="f2" class="input is-focus" value="22"></div>
+          <div><label class="label" for="f3">Invalid</label><input id="f3" class="input" aria-invalid="true" value="abc"><p class="err">Enter a number, like 20.</p></div>
+          <div><label class="label" for="f4">Disabled</label><input id="f4" class="input" disabled="{{ true }}" value="22"></div>
+        </div></div>
+        <div style="display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: start"><span class="small" style="padding-top: 12px">Messages</span><div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px">
+          <div class="banner bn-ok"><div><div style="font-weight: 600">Connected</div><div style="font-size: 14px">Something finished well.</div></div></div>
+          <div class="banner bn-info"><div><div style="font-weight: 600">Sent to an engineer</div><div style="font-size: 14px">Information, no action needed.</div></div></div>
+          <div class="banner bn-warn"><div><div style="font-weight: 600">Paused for review</div><div style="font-size: 14px">Needs a decision; always offers one.</div></div></div>
+          <div class="banner bn-risk"><div><div style="font-weight: 600">Key not accepted</div><div style="font-size: 14px">Says what went wrong and how to fix it.</div></div></div>
+        </div></div>
+        <div style="display: grid; grid-template-columns: 140px 1fr; gap: 16px; align-items: start"><span class="small" style="padding-top: 4px">Connection line</span><div style="display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 16px">
+          <div><div class="conn" aria-hidden="true"><span class="node"></span><span class="wire"></span><span class="node"></span><span class="wire"></span><span class="node"></span></div><div class="small" style="margin-top: 6px">Not connected</div></div>
+          <div><div class="conn" aria-hidden="true"><span class="node live"></span><span class="wire"></span><span class="node"></span><span class="wire"></span><span class="node"></span></div><div class="small" style="margin-top: 6px">Setting up</div></div>
+          <div><div class="conn" aria-hidden="true"><span class="node ok"></span><span class="wire ok"></span><span class="node ok"></span><span class="wire live"></span><span class="node live"></span></div><div class="small" style="margin-top: 6px">Data moving</div></div>
+          <div><div class="conn" aria-hidden="true"><span class="node ok"></span><span class="wire ok"></span><span class="node ok"></span><span class="wire warn"></span><span class="node warn"></span></div><div class="small" style="margin-top: 6px">Paused for review</div></div>
+          <div><div class="conn" aria-hidden="true"><span class="node ok"></span><span class="wire ok"></span><span class="node ok"></span><span class="wire ok"></span><span class="node ok"></span></div><div class="small" style="margin-top: 6px">Connected</div></div>
+        </div></div>
+      </div>
+      <p class="small" style="margin: 0">Shared components on this canvas: <a href="Sidebar.dc.html">Sidebar</a> and <a href="FlowHeader.dc.html">Flow header</a>. React names: Button, StatusBadge, Field, Banner, ConnectionLine, Tabs, Sidebar, FlowHeader, DataTable.</p>
+    </section>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1560}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

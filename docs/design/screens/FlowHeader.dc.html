@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Flow header</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<header class="app" style="background: transparent; display: flex; flex-direction: column; gap: 18px">
+  <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+    <div style="display: flex; flex-direction: column; gap: 8px">
+      <a href="Main.dc.html" style="font-size: 14px; font-weight: 500; text-decoration: none">All applications</a>
+      <h1 class="h1">{{title}}</h1>
+    </div>
+    <p class="small num" style="margin: 0">Step {{stepNum}} of 5: {{stepName}}</p>
+  </div>
+  <div class="panel" style="padding: 20px 24px">
+    <div class="conn" aria-hidden="true" style="padding: 0 8px">
+      <span class="node {{n1}}" style="width: 20px; height: 20px; border-width: 3px"></span>
+      <span class="wire {{w1}}" style="height: 3px"></span>
+      <span class="node {{n2}}" style="width: 20px; height: 20px; border-width: 3px; border-radius: 6px"></span>
+      <span class="wire {{w2}}" style="height: 3px"></span>
+      <span class="node {{n3}}" style="width: 20px; height: 20px; border-width: 3px"></span>
+    </div>
+    <ol aria-label="Connection path" style="list-style: none; margin: 12px 0 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px">
+      <li><div style="font-weight: 600; font-size: 14px">{{app}}</div><div class="small">{{s1}}</div></li>
+      <li style="text-align: center"><div style="font-weight: 600; font-size: 14px">Safety layer</div><div class="small">{{s2}}</div></li>
+      <li style="text-align: right"><div style="font-weight: 600; font-size: 14px">Your inventory</div><div class="small">{{s3}}</div></li>
+    </ol>
+  </div>
+</header>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"stage":{"editor":"enum","options":["connect","plan","test","review","live"],"default":"connect"},"title":{"editor":null,"default":"Connect Calendly"},"app":{"editor":null,"default":"Calendly"},"$preview":{"width":1100,"height":200}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const s = this.props.stage ?? 'connect';
+    const M = {
+      connect: { stepNum: 2, stepName: 'Connect your account', n: ['live', '', ''], w: ['', ''], sub: ['Add a read-only key', 'Will block every change', 'Nothing shared yet'] },
+      plan:    { stepNum: 3, stepName: 'Approve the plan', n: ['ok', 'live', ''], w: ['ok', ''], sub: ['Key connected, owner access', 'Checking the plan', 'Nothing shared yet'] },
+      test:    { stepNum: 4, stepName: 'Safe test', n: ['ok', 'ok', 'live'], w: ['ok', 'live'], sub: ['Key connected, owner access', 'Only reads allowed', 'Test data arriving'] },
+      review:  { stepNum: 5, stepName: 'Approve the results', n: ['ok', 'ok', 'live'], w: ['ok', 'ok'], sub: ['Key connected, owner access', 'All checks passed', 'Waiting for your approval'] },
+      live:    { stepNum: 5, stepName: 'Live', n: ['ok', 'ok', 'ok'], w: ['ok', 'ok'], sub: ['Key connected, owner access', 'Only reads allowed', 'Updating every 6 hours'] }
+    }[s];
+    return {
+      title: this.props.title ?? 'Connect Calendly', app: this.props.app ?? 'Calendly',
+      stepNum: M.stepNum, stepName: M.stepName,
+      n1: M.n[0], n2: M.n[1], n3: M.n[2], w1: M.w[0], w2: M.w[1],
+      s1: M.sub[0], s2: M.sub[1], s3: M.sub[2]
+    };
+  }
+}
+</script>
+</body>
+</html>

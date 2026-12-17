@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Application states</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app" style="min-height: 1600px; padding: 40px 48px 56px; box-sizing: border-box">
+  <div style="max-width: 1240px; display: flex; flex-direction: column; gap: 28px">
+    <div style="display: flex; flex-direction: column; gap: 6px">
+      <h1 class="h1">Every state says what happened and what to do next</h1>
+      <p class="lede">Empty, loading, error and paused states use the same banners, badges and buttons as the rest of the app. None is a dead end.</p>
+    </div>
+    <div style="display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px">
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">Overview, first visit</h2><p class="small" style="margin: 2px 0 14px">No apps found yet</p>
+        <div style="border: 1px dashed #C3CCD6; border-radius: 8px; padding: 22px; text-align: center"><div style="font-weight: 600">Find the apps your company uses</div><p class="small" style="margin: 4px 0 12px">Connect your sign-in provider or upload a finance export. We'll list every app we find.</p><div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap"><button type="button" class="btn btn-secondary btn-sm">Upload export</button><button type="button" class="btn btn-primary btn-sm">Connect sign-in provider</button></div></div>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">Loading the app list</h2><p class="small" style="margin: 2px 0 14px">Shapes match the real rows, so nothing jumps</p>
+        <div role="status" aria-label="Loading applications" style="display: flex; flex-direction: column; gap: 14px">
+          <div style="display: flex; align-items: center; gap: 12px"><span class="skel" style="width: 36px; height: 36px; border-radius: 8px"></span><span class="skel" style="width: 160px; height: 14px"></span><span class="skel" style="width: 90px; height: 24px; border-radius: 999px; margin-left: auto"></span></div>
+          <div style="display: flex; align-items: center; gap: 12px"><span class="skel" style="width: 36px; height: 36px; border-radius: 8px"></span><span class="skel" style="width: 120px; height: 14px"></span><span class="skel" style="width: 90px; height: 24px; border-radius: 999px; margin-left: auto"></span></div>
+          <div style="display: flex; align-items: center; gap: 12px"><span class="skel" style="width: 36px; height: 36px; border-radius: 8px"></span><span class="skel" style="width: 180px; height: 14px"></span><span class="skel" style="width: 90px; height: 24px; border-radius: 999px; margin-left: auto"></span></div>
+        </div>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">Reading the app's documentation</h2><p class="small" style="margin: 2px 0 14px">After the admin names an app</p>
+        <div class="conn" aria-hidden="true" style="margin-bottom: 12px"><span class="node live"></span><span class="wire live"></span><span class="node"></span><span class="wire"></span><span class="node"></span></div>
+        <div role="status" style="font-weight: 600">Reading Calendly's documentation</div><p class="small" style="margin: 2px 0 0">Usually under a minute. Next, you'll add a read-only key.</p>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">No API description found</h2><p class="small" style="margin: 2px 0 14px">Handed to an engineer automatically</p>
+        <div class="banner bn-info"><div><div style="font-weight: 600">This one needs an engineer</div><div style="font-size: 14px">We couldn't find a machine-readable API description for this app. We've sent an engineer everything they need, and you'll get an email when it's ready.</div></div></div>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">Key not accepted</h2><p class="small" style="margin: 2px 0 14px">The app rejected the key during Test connection</p>
+        <label class="label" for="bad">Access key</label><input id="bad" class="input" type="password" value="cal_pat_xxxxxxxx" aria-invalid="true">
+        <p class="err">Calendly didn't accept this key. Check you copied all of it, or create a new key.</p>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">Missing permission</h2><p class="small" style="margin: 2px 0 14px">The key works but can't see some data</p>
+        <div class="banner bn-warn"><div><div style="font-weight: 600">Your key can't see meetings</div><div style="font-size: 14px">In Calendly, add the "Read scheduled meetings" permission to this key, then test again.</div><button type="button" class="btn btn-secondary btn-sm" style="margin-top: 10px">Test again</button></div></div>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">Connection expired</h2><p class="small" style="margin: 2px 0 14px">Updates stop until the admin reconnects</p>
+        <div class="banner bn-warn"><div><div style="font-weight: 600">Your Calendly connection expired</div><div style="font-size: 14px">Reconnect it to keep data up to date. Your last data, from 3 days ago, is still shown.</div><button type="button" class="btn btn-secondary btn-sm" style="margin-top: 10px">Reconnect</button></div></div>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">Paused for review</h2><p class="small" style="margin: 2px 0 14px">The user count dropped by more than 20%</p>
+        <div class="banner bn-warn"><div><div style="font-weight: 600">Zoom's user count dropped from 298 to 231</div><div style="font-size: 14px">We've paused updates until you confirm it's correct.</div><div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap"><button type="button" class="btn btn-secondary btn-sm">Review count</button><button type="button" class="btn btn-quiet">Keep the new count</button></div></div></div>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">The app changed how it sends data</h2><p class="small" style="margin: 2px 0 14px">A field the connection relies on disappeared</p>
+        <div class="banner bn-risk"><div><div style="font-weight: 600">Calendly changed how it sends data</div><div style="font-size: 14px">We've paused updates and alerted an engineer. Your last good data, from 12 December, is still shown and marked as not current.</div></div></div>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">Safe test didn't pass</h2><p class="small" style="margin: 2px 0 14px">After the repair attempts run out</p>
+        <div class="banner bn-info"><div><div style="font-weight: 600">This connection needs an engineer</div><div style="font-size: 14px">The safe test found a problem we couldn't fix automatically. Nothing changed in Calendly, and an engineer has the full details.</div><a href="#trace" class="btn btn-quiet" style="padding-left: 0; margin-top: 4px">See what we checked</a></div></div>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">Live updates paused</h2><p class="small" style="margin: 2px 0 14px">The progress feed lost its connection</p>
+        <div class="banner bn-warn"><div style="flex: 1"><div style="font-weight: 600">Live updates paused</div><div style="font-size: 14px">The test is still running. Reconnecting in 5 seconds.</div></div><button type="button" class="btn btn-secondary btn-sm">Reconnect now</button></div>
+      </section>
+
+      <section class="panel" style="padding: 20px 22px"><h2 class="h2">Partial view</h2><p class="small" style="margin: 2px 0 14px">Shown wherever that app's numbers appear</p>
+        <div class="banner bn-info"><div><div style="font-weight: 600">You're seeing only part of your organization</div><div style="font-size: 14px">This connection uses a regular user's key. Reconnect with an admin or owner key to see everyone.</div><button type="button" class="btn btn-secondary btn-sm" style="margin-top: 10px">Fix access</button></div></div>
+      </section>
+
+    </div>
+  </div>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1600}}'>
+class Component extends DCLogic {
+  renderVals() { return {}; }
+}
+</script>
+</body>
+</html>

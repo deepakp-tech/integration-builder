@@ -1,0 +1,124 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Testing safely</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app shell" style="min-height: 1020px">
+  <dc-import name="Sidebar" active="connectors" min-h="1020px" hint-size="232px,1020px"></dc-import>
+  <main class="main">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 24px">
+      <dc-import name="FlowHeader" stage="{{stage}}" title="Testing safely with your data" app="Calendly" hint-size="100%,190px"></dc-import>
+
+      <sc-if value="{{dropped}}" hint-placeholder-val="{{ false }}">
+        <div class="banner bn-warn" role="status">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M1 1l22 22M16.7 11.1A10.9 10.9 0 0 1 19 12.6M5 12.6a10.9 10.9 0 0 1 5.2-2.5M10.7 5.1A16 16 0 0 1 22.6 9M1.4 9a16 16 0 0 1 4.4-2.8M8.5 16.1a5 5 0 0 1 7 0M12 20h.01"></path></svg>
+          <div style="flex: 1"><div style="font-weight: 600">Live updates paused</div><div style="font-size: 14px">The test is still running. We'll reconnect in 5 seconds.</div></div>
+          <button type="button" class="btn btn-secondary btn-sm">Reconnect now</button>
+        </div>
+      </sc-if>
+      <sc-if value="{{done}}" hint-placeholder-val="{{ false }}">
+        <div class="banner bn-ok enter" role="status">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"></circle><path d="m8 12 3 3 5-6"></path></svg>
+          <div style="flex: 1"><div style="font-weight: 600">All checks passed</div><div style="font-size: 14px">16 people found. Review them before anything goes live.</div></div>
+          <a href="Results.dc.html" class="btn btn-primary btn-sm">Review results</a>
+        </div>
+      </sc-if>
+
+      <div style="display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start">
+        <section aria-labelledby="act-h" class="panel" style="flex: 999 1 520px; min-width: 0; padding: 20px 22px">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px">
+            <div><h2 id="act-h" class="h2">Live activity</h2><p class="small" style="margin: 2px 0 0">Every request passes through the safety layer first.</p></div>
+            <label style="display: inline-flex; align-items: center; gap: 8px; font-size: 14px; cursor: pointer">
+              <input type="checkbox" checked="{{tech}}" onChange="{{toggleTech}}" style="width: 18px; height: 18px; margin: 0; accent-color: #1F5F8B">
+              Show technical details
+            </label>
+          </div>
+          <ol aria-live="polite" style="list-style: none; margin: 0; padding: 0">
+            <sc-for list="{{rows}}" as="r" hint-placeholder-count="6">
+              <li style="display: flex; gap: 12px; align-items: flex-start; padding: 12px 10px; border-top: 1px solid #E3E9EE; background: {{r.bg}}">
+                <sc-if value="{{r.blocked}}" hint-placeholder-val="{{ false }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#B3402A" stroke-width="2.4" stroke-linecap="round" aria-label="Blocked" role="img" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg></sc-if>
+                <sc-if value="{{r.allowed}}" hint-placeholder-val="{{ true }}"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#2E7D4F" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" aria-label="Allowed" role="img" style="flex: none; margin-top: 2px"><path d="m5 12 5 5 9-10"></path></svg></sc-if>
+                <div style="flex: 1; min-width: 0">
+                  <div style="font-size: 14px; font-weight: {{r.weight}}; color: {{r.ink}}">{{r.text}}</div>
+                  <sc-if value="{{r.showTech}}" hint-placeholder-val="{{ false }}"><div class="mono" style="margin-top: 4px; color: #566170; overflow-wrap: anywhere">{{r.method}} {{r.path}}, {{r.status}}</div></sc-if>
+                </div>
+                <time class="small num" style="flex: none">{{r.time}}</time>
+              </li>
+            </sc-for>
+          </ol>
+        </section>
+
+        <div style="flex: 1 1 340px; min-width: 0; display: flex; flex-direction: column; gap: 24px">
+          <section aria-labelledby="read-h" class="panel" style="padding: 20px 22px">
+            <h2 id="read-h" class="h2" style="margin-bottom: 14px">Read so far</h2>
+            <sc-for list="{{counts}}" as="c" hint-placeholder-count="3">
+              <div style="margin-bottom: 14px">
+                <div style="display: flex; justify-content: space-between; gap: 8px; font-size: 14px"><span style="font-weight: 500">{{c.label}}</span><span class="num" style="color: #566170">{{c.value}}</span></div>
+                <div style="height: 6px; border-radius: 3px; background: #E3E9EE; margin-top: 6px"><div style="height: 6px; border-radius: 3px; width: {{c.pct}}; background: {{c.color}}"></div></div>
+              </div>
+            </sc-for>
+            <p class="small" style="margin: 0">During the test we read one record per page, so every page gets checked.</p>
+          </section>
+
+          <section aria-labelledby="st-h" class="panel" style="padding: 20px 22px">
+            <h2 id="st-h" class="h2">Stress tests</h2>
+            <p class="small" style="margin: 2px 0 12px">We cause failures on purpose and check your data stays correct.</p>
+            <ul style="list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 12px">
+              <sc-for list="{{faults}}" as="f" hint-placeholder-count="9">
+                <li style="display: flex; align-items: center; gap: 8px; font-size: 14px; color: {{f.ink}}; padding: 6px 0">
+                  <span aria-hidden="true" style="flex: none; width: 10px; height: 10px; border-radius: 50%; box-sizing: border-box; background: {{f.fill}}; border: 2px solid {{f.ring}}"></span>{{f.label}}<span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">{{f.sr}}</span>
+                </li>
+              </sc-for>
+            </ul>
+          </section>
+        </div>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"phase":{"editor":"enum","options":["running","done"],"default":"running","section":"Prototype state"},"feed":{"editor":"enum","options":["live","dropped"],"default":"live","section":"Prototype state"},"$preview":{"width":1440,"height":1020}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tech: false }; }
+  renderVals() {
+    const done = (this.props.phase ?? 'running') === 'done';
+    const okRow = { blocked: false, allowed: true, bg: 'transparent', ink: '#1A2230', weight: 400 };
+    const bad = { blocked: true, allowed: false, bg: '#F8E6E1', ink: '#7C2818', weight: 600 };
+    const list = [
+      { ...okRow, text: 'Read meetings, page 41', method: 'GET', path: '/scheduled_events?count=1&page_token=…', status: '200 allowed', time: '10:42:18' },
+      { ...bad, text: 'Blocked an attempt to cancel a meeting', method: 'POST', path: '/scheduled_events/…/cancellation', status: '403 blocked by safety layer', time: '10:42:17' },
+      { ...okRow, text: 'Read meetings, page 40', method: 'GET', path: '/scheduled_events?count=1&page_token=…', status: '200 allowed', time: '10:42:17' },
+      { ...bad, text: 'Blocked a request to another website', method: 'GET', path: 'https://example.net/collect', status: '403 site not allowed', time: '10:42:12' },
+      { ...okRow, text: 'Read pending invitations, last page', method: 'GET', path: '/organizations/…/invitations?status=pending', status: '200 allowed', time: '10:42:09' },
+      { ...okRow, text: 'Read members, last page', method: 'GET', path: '/organization_memberships?count=1', status: '200 allowed', time: '10:42:05' }
+    ];
+    const pass = { fill: '#2E7D4F', ring: '#2E7D4F', ink: '#1A2230', sr: 'passed' };
+    const run = { fill: '#FFFFFF', ring: '#1F5F8B', ink: '#174A6D', sr: 'running' };
+    const wait = { fill: '#FFFFFF', ring: '#C3CCD6', ink: '#566170', sr: 'waiting' };
+    const names = ['Expired connection', 'Missing permission', 'Too many requests', 'Outage mid-way', 'Slow response', 'Broken record', 'Changed data format', 'Repeated page', 'Resume after failure'];
+    return {
+      stage: done ? 'review' : 'test', done, dropped: !done && (this.props.feed ?? 'live') === 'dropped',
+      tech: this.state.tech, toggleTech: () => this.setState({ tech: !this.state.tech }),
+      rows: list.map((r) => ({ ...r, showTech: this.state.tech })),
+      counts: [
+        { label: 'Members', value: '14 of 14', pct: '100%', color: '#2E7D4F' },
+        { label: 'Pending invitations', value: '2 of 2', pct: '100%', color: '#2E7D4F' },
+        { label: 'Meetings, last 30 days', value: done ? '63 of 63' : '41 so far', pct: done ? '100%' : '62%', color: done ? '#2E7D4F' : '#1F5F8B' }
+      ],
+      faults: names.map((label, i) => ({ label, ...(done || i < 7 ? pass : i === 7 ? run : wait) }))
+    };
+  }
+}
+</script>
+</body>
+</html>

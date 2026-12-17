@@ -1,0 +1,119 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Connect Calendly</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}@keyframes spin{to{transform:rotate(360deg)}}.spin{animation:spin .9s linear infinite}@media (prefers-reduced-motion: reduce){.spin{animation:none}}</style>
+</helmet>
+<div class="app shell" style="min-height: 1000px">
+  <dc-import name="Sidebar" active="connectors" min-h="1000px" hint-size="232px,1000px"></dc-import>
+  <main class="main">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 24px">
+      <dc-import name="FlowHeader" stage="connect" title="Connect Calendly" app="Calendly" hint-size="100%,190px"></dc-import>
+
+      <div style="display: flex; gap: 24px; flex-wrap: wrap; align-items: flex-start">
+        <section class="raised" aria-labelledby="key-h" style="flex: 999 1 540px; min-width: 0; padding: 28px">
+          <h2 id="key-h" class="h2">Create a read-only key in Calendly</h2>
+          <p class="lede" style="margin-top: 4px">It takes about two minutes. You only do this once.</p>
+          <ol style="margin: 20px 0 0; padding: 0 0 0 20px; display: flex; flex-direction: column; gap: 10px">
+            <li>In Calendly, open <strong>Integrations</strong>, then <strong>API and webhooks</strong>.</li>
+            <li>Create a personal access key with these read permissions:
+              <div style="display: flex; gap: 8px; flex-wrap: wrap; margin-top: 8px">
+                <span class="badge b-idle">Read people</span><span class="badge b-idle">Read your organization</span><span class="badge b-idle">Read scheduled meetings</span>
+              </div>
+            </li>
+            <li>Paste the key below and test it.</li>
+          </ol>
+
+          <div style="margin-top: 22px">
+            <label for="key" class="label">Access key</label>
+            <div style="display: flex; gap: 10px; flex-wrap: wrap">
+              <input id="key" class="input" type="password" autocomplete="off" value="{{key}}" onChange="{{setKey}}" aria-invalid="{{invalid}}" aria-describedby="key-help" style="flex: 1 1 300px; width: auto">
+              <button type="button" class="btn btn-secondary" onClick="{{test}}" aria-busy="{{busy}}" disabled="{{busy}}">
+                <sc-if value="{{busy}}" hint-placeholder-val="{{ false }}"><svg class="spin" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><circle cx="8" cy="8" r="6" fill="none" stroke="#C9D3DE" stroke-width="2"></circle><path d="M8 2a6 6 0 0 1 6 6" fill="none" stroke="#1F5F8B" stroke-width="2"></path></svg></sc-if>
+                {{testLabel}}
+              </button>
+            </div>
+            <sc-if value="{{emptyErr}}" hint-placeholder-val="{{ false }}"><p class="err" role="alert">Paste your key first, then test it.</p></sc-if>
+            <p id="key-help" class="small" style="margin: 6px 0 0">Kept on our servers for this connection only. Never shown again, logged, or sent to the AI.</p>
+          </div>
+
+          <div aria-live="polite">
+            <sc-if value="{{rOwner}}" hint-placeholder-val="{{ true }}">
+              <div class="banner bn-ok enter" style="margin-top: 18px">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"></circle><path d="m8 12 3 3 5-6"></path></svg>
+                <div><div style="font-weight: 600">Connected as Priya Sharma, owner</div><div style="font-size: 14px">You'll see everyone in your organization.</div></div>
+              </div>
+            </sc-if>
+            <sc-if value="{{rUser}}" hint-placeholder-val="{{ false }}">
+              <div class="banner bn-warn enter" style="margin-top: 18px">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M12 3 2 20h20L12 3z"></path><path d="M12 10v4M12 17h.01"></path></svg>
+                <div><div style="font-weight: 600">This key belongs to a regular user</div><div style="font-size: 14px">You'll only see your own data. Use an admin or owner key to see the whole organization.</div>
+                  <div style="display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap"><button type="button" class="btn btn-secondary btn-sm" onClick="{{reset}}">Use a different key</button><button type="button" class="btn btn-quiet" onClick="{{accept}}">Continue with my data only</button></div>
+                </div>
+              </div>
+            </sc-if>
+            <sc-if value="{{rInvalid}}" hint-placeholder-val="{{ false }}">
+              <div class="banner bn-risk enter" role="alert" style="margin-top: 18px">
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="10"></circle><path d="M15 9l-6 6M9 9l6 6"></path></svg>
+                <div><div style="font-weight: 600">Calendly didn't accept this key</div><div style="font-size: 14px">Check that you copied all of it, or create a new key and paste that instead.</div></div>
+              </div>
+            </sc-if>
+          </div>
+
+          <div style="display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; margin-top: 24px; padding-top: 20px; border-top: 1px solid #E3E9EE">
+            <span class="small">{{nextHint}}</span>
+            <a href="{{nextHref}}" class="btn btn-primary" aria-disabled="{{locked}}">Review the plan</a>
+          </div>
+        </section>
+
+        <aside aria-labelledby="safe-h" style="flex: 1 1 300px; min-width: 0; display: flex; flex-direction: column; gap: 14px; padding-top: 4px">
+          <h2 id="safe-h" class="h2">What this connection can do</h2>
+          <div style="display: flex; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#2E7D4F" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z"></path><circle cx="12" cy="12" r="3"></circle></svg><div><div style="font-weight: 600">Read people and meetings</div><div class="small">Nothing else, and only after you approve the plan.</div></div></div>
+          <div style="display: flex; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#B3402A" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><circle cx="12" cy="12" r="9"></circle><path d="M5.6 5.6l12.8 12.8"></path></svg><div><div style="font-weight: 600">Never change anything</div><div class="small">The safety layer blocks every create, edit or delete. You'll see it happen.</div></div></div>
+          <div style="display: flex; gap: 12px"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="#1F5F8B" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="flex: none; margin-top: 2px"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6l-8-3z"></path><path d="m9 12 2 2 4-4"></path></svg><div><div style="font-weight: 600">Wait for you, twice</div><div class="small">You approve the plan first, then the results. Nothing goes live without you.</div></div></div>
+        </aside>
+      </div>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"result":{"editor":"enum","options":["owner","user","invalid"],"default":"owner","section":"Prototype state"},"$preview":{"width":1440,"height":1000}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { key: 'cal_pat_•••••••••••••••••••', phase: 'done', emptyErr: false, accepted: false }; }
+  renderVals() {
+    const res = this.props.result ?? 'owner';
+    const done = this.state.phase === 'done';
+    const busy = this.state.phase === 'checking';
+    const ok = done && (res === 'owner' || (res === 'user' && this.state.accepted));
+    return {
+      key: this.state.key,
+      setKey: (e) => this.setState({ key: e.target.value, phase: 'idle', emptyErr: false, accepted: false }),
+      busy, testLabel: busy ? 'Checking your key…' : 'Test connection',
+      invalid: done && res === 'invalid' ? 'true' : 'false',
+      emptyErr: this.state.emptyErr,
+      rOwner: done && res === 'owner', rUser: done && res === 'user', rInvalid: done && res === 'invalid',
+      locked: ok ? 'false' : 'true', nextHref: ok ? 'Plan.dc.html' : '#',
+      nextHint: ok ? 'Nothing has been read yet.' : 'Test your key to continue.',
+      reset: () => this.setState({ key: '', phase: 'idle', accepted: false }),
+      accept: () => this.setState({ accepted: true }),
+      test: () => {
+        if (!this.state.key.trim()) { this.setState({ emptyErr: true }); return; }
+        const reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+        this.setState({ phase: 'checking', emptyErr: false, accepted: false });
+        setTimeout(() => this.setState({ phase: 'done' }), reduce ? 0 : 900);
+      }
+    };
+  }
+}
+</script>
+</body>
+</html>

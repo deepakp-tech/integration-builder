@@ -1,0 +1,236 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Overview: your SaaS applications</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<div class="app shell" style="min-height: 1700px">
+  <dc-import name="Sidebar" active="overview" min-h="1700px" hint-size="232px,1700px"></dc-import>
+  <main class="main">
+    <div class="wrap" style="display: flex; flex-direction: column; gap: 28px">
+      <div style="display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; flex-wrap: wrap">
+        <div style="display: flex; flex-direction: column; gap: 6px">
+          <h1 class="h1">Your SaaS applications</h1>
+          <p class="lede">24 apps found in finance and sign-in records. 17 send people and usage data automatically.</p>
+        </div>
+        <div style="display: flex; gap: 10px; flex-wrap: wrap">
+          <a href="Person.dc.html" class="btn btn-secondary">Look up a person</a>
+          <a href="Connect.dc.html" class="btn btn-primary">Connect an app</a>
+        </div>
+      </div>
+
+      <section aria-labelledby="attn" class="raised" style="padding: 8px 0">
+        <div style="display: flex; align-items: baseline; justify-content: space-between; padding: 14px 22px 8px"><h2 id="attn" class="h2">Needs your attention</h2><span class="small num">3 items</span></div>
+        <ul style="list-style: none; margin: 0; padding: 0">
+          <li style="display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-top: 1px solid #E3E9EE; flex-wrap: wrap">
+            <span class="tile" aria-hidden="true">C</span>
+            <div style="flex: 1 1 320px; min-width: 0"><div style="font-weight: 600">Calendly</div><div class="small">Your Calendly connection expired. Reconnect it to keep data up to date.</div></div>
+            <span class="badge b-warn">Connection expired</span>
+            <a href="Connect.dc.html" class="btn btn-secondary btn-sm">Reconnect</a>
+          </li>
+          <li style="display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-top: 1px solid #E3E9EE; flex-wrap: wrap">
+            <span class="tile" aria-hidden="true">Z</span>
+            <div style="flex: 1 1 320px; min-width: 0"><div style="font-weight: 600">Zoom</div><div class="small">Today's user count dropped sharply, so we've paused updates until you confirm it's correct.</div></div>
+            <span class="badge b-warn">Paused for review</span>
+            <a href="Results.dc.html" class="btn btn-secondary btn-sm">Review count</a>
+          </li>
+          <li style="display: flex; align-items: center; gap: 14px; padding: 14px 22px; border-top: 1px solid #E3E9EE; flex-wrap: wrap">
+            <span class="tile" aria-hidden="true">F</span>
+            <div style="flex: 1 1 320px; min-width: 0"><div style="font-weight: 600">Figma</div><div class="small">You're seeing only part of your organization. An admin key would show everyone.</div></div>
+            <span class="badge b-info">Partial view</span>
+            <a href="Connect.dc.html" class="btn btn-secondary btn-sm">Fix access</a>
+          </li>
+        </ul>
+      </section>
+
+      <section aria-label="Summary" class="panel" style="display: grid; grid-template-columns: repeat(4, minmax(0, 1fr))">
+        <div style="padding: 18px 22px"><div class="small">Apps found</div><div class="num" style="font-size: 24px; font-weight: 650">24</div><div class="small">From finance and sign-in records</div></div>
+        <div style="padding: 18px 22px; border-left: 1px solid #E3E9EE"><div class="small">Connected</div><div class="num" style="font-size: 24px; font-weight: 650">17</div><div class="small">14 healthy, 3 need attention</div></div>
+        <div style="padding: 18px 22px; border-left: 1px solid #E3E9EE"><div class="small">Need setup</div><div class="num" style="font-size: 24px; font-weight: 650">5</div><div class="small">About 5 minutes each</div></div>
+        <div style="padding: 18px 22px; border-left: 1px solid #E3E9EE"><div class="small">People across apps</div><div class="num" style="font-size: 24px; font-weight: 650">1,284</div><div class="small">Each person counted once</div></div>
+      </section>
+
+      <div style="display: flex; gap: 24px; flex-wrap: wrap; align-items: stretch">
+        <section aria-labelledby="trend-h" class="panel" style="flex: 2 1 520px; min-width: 0; padding: 18px 22px">
+          <div style="display: flex; justify-content: space-between; align-items: baseline; gap: 12px; flex-wrap: wrap">
+            <h2 id="trend-h" class="h2">People active across your apps</h2>
+            <span class="small">Weekly, last 12 weeks</span>
+          </div>
+          <p class="small" style="margin: 2px 0 8px">Up {{trendDelta}} people since September. 138 people with access haven't used any app this week.</p>
+          <div style="position: relative">
+            <svg viewBox="0 0 640 220" width="100%" role="img" aria-label="Line chart: weekly active people rose from 1,012 to 1,146 out of 1,284 with access" style="display: block; overflow: visible">
+              <sc-for list="{{yTicks}}" as="t" hint-placeholder-count="4">
+                <line x1="44" x2="628" y1="{{t.y}}" y2="{{t.y}}" stroke="#E3E9EE" stroke-width="1"></line>
+                <text x="36" y="{{t.ty}}" text-anchor="end" font-size="12" fill="#566170" font-family="Public Sans, sans-serif">{{t.label}}</text>
+              </sc-for>
+              <line x1="44" x2="628" y1="{{accessY}}" y2="{{accessY}}" stroke="#8A96A5" stroke-width="1.5" stroke-dasharray="4 4"></line>
+              <text x="628" y="{{accessLabelY}}" text-anchor="end" font-size="12" fill="#3C4757" font-family="Public Sans, sans-serif">With access: 1,284</text>
+              <path d="{{linePath}}" fill="none" stroke="#1F5F8B" stroke-width="2" stroke-linejoin="round" stroke-linecap="round"></path>
+              <sc-if value="{{hasHi}}" hint-placeholder-val="{{ false }}">
+                <line x1="{{hiX}}" x2="{{hiX}}" y1="12" y2="192" stroke="#8A96A5" stroke-width="1"></line>
+              </sc-if>
+              <sc-for list="{{pts}}" as="p" hint-placeholder-count="12">
+                <circle cx="{{p.x}}" cy="{{p.y}}" r="{{p.r}}" fill="#1F5F8B" stroke="#FFFFFF" stroke-width="2"></circle>
+                <rect x="{{p.hx}}" y="12" width="{{p.hw}}" height="180" fill="transparent" onMouseEnter="{{p.enter}}" onMouseLeave="{{leave}}"></rect>
+              </sc-for>
+              <sc-for list="{{xLabels}}" as="xl" hint-placeholder-count="4">
+                <text x="{{xl.x}}" y="212" text-anchor="middle" font-size="12" fill="#566170" font-family="Public Sans, sans-serif">{{xl.label}}</text>
+              </sc-for>
+              <text x="{{endX}}" y="{{endLabelY}}" text-anchor="end" font-size="12" font-weight="600" fill="#1A2230" font-family="Public Sans, sans-serif">Active: 1,146</text>
+            </svg>
+            <sc-if value="{{hasHi}}" hint-placeholder-val="{{ false }}">
+              <div role="status" style="position: absolute; top: 0; left: {{tipLeft}}; transform: translateX(-50%); background: #1A2230; color: #FFFFFF; border-radius: 8px; padding: 8px 10px; font-size: 13px; white-space: nowrap; pointer-events: none; box-shadow: 0 1px 2px rgba(26,34,48,.08),0 6px 16px rgba(26,34,48,.08)"><div style="font-weight: 600">Week of {{hiWeek}}</div><div class="num">{{hiValue}} active, {{hiPct}} of people with access</div></div>
+            </sc-if>
+          </div>
+        </section>
+
+        <section aria-labelledby="mix-h" class="panel" style="flex: 1 1 300px; min-width: 0; padding: 18px 22px">
+          <h2 id="mix-h" class="h2">How your 24 apps are doing</h2>
+          <div style="display: flex; align-items: center; gap: 20px; margin-top: 14px; flex-wrap: wrap">
+            <div style="position: relative; width: 150px; height: 150px; flex: none">
+              <svg viewBox="0 0 150 150" width="150" height="150" role="img" aria-label="Donut chart: 14 healthy, 3 need attention, 5 need setup, 2 with an engineer" style="transform: rotate(-90deg)">
+                <sc-for list="{{segs}}" as="s" hint-placeholder-count="4">
+                  <circle cx="75" cy="75" r="58" fill="none" stroke="{{s.color}}" stroke-width="{{s.w}}" stroke-dasharray="{{s.dash}}" stroke-dashoffset="{{s.off}}" onMouseEnter="{{s.enter}}" onMouseLeave="{{leaveSeg}}"></circle>
+                </sc-for>
+              </svg>
+              <div aria-hidden="true" style="position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center">
+                <div class="num" style="font-size: 24px; font-weight: 650; line-height: 1">{{centerNum}}</div>
+                <div class="small" style="max-width: 80px">{{centerLabel}}</div>
+              </div>
+            </div>
+            <ul style="list-style: none; margin: 0; padding: 0; flex: 1 1 120px; display: flex; flex-direction: column; gap: 4px">
+              <sc-for list="{{segs}}" as="s" hint-placeholder-count="4">
+                <li><button type="button" onMouseEnter="{{s.enter}}" onMouseLeave="{{leaveSeg}}" onFocus="{{s.enter}}" onBlur="{{leaveSeg}}" onClick="{{s.filter}}" style="width: 100%; display: flex; align-items: center; gap: 10px; padding: 6px 8px; border: 0; border-radius: 8px; background: {{s.rowBg}}; font: inherit; color: #1A2230; cursor: pointer; text-align: left">
+                  <span aria-hidden="true" style="width: 10px; height: 10px; border-radius: 3px; background: {{s.color}}; flex: none"></span>
+                  <span style="flex: 1; font-size: 14px">{{s.label}}</span><span class="num" style="font-weight: 600">{{s.n}}</span>
+                </button></li>
+              </sc-for>
+            </ul>
+          </div>
+          <p class="small" style="margin: 12px 0 0">Select a status to filter the list below.</p>
+        </section>
+      </div>
+
+      <section id="apps" aria-labelledby="apps-h" class="panel" style="padding: 18px 22px 8px">
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; margin-bottom: 12px">
+          <h2 id="apps-h" class="h2">All applications</h2>
+          <div style="display: flex; gap: 12px; align-items: center; flex-wrap: wrap">
+            <div role="tablist" aria-label="Filter applications" class="tabs" style="background: #F3F6F8; padding: 4px; border-radius: 10px">
+              <sc-for list="{{tabs}}" as="t" hint-placeholder-count="4">
+                <button type="button" role="tab" class="tab" aria-selected="{{t.sel}}" onClick="{{t.pick}}">{{t.label}} <span class="num" style="opacity: .75">{{t.count}}</span></button>
+              </sc-for>
+            </div>
+            <label for="q" style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Search applications</label>
+            <input id="q" class="input" type="search" placeholder="Search apps" value="{{q}}" onChange="{{setQ}}" style="width: 200px; height: 40px">
+          </div>
+        </div>
+        <div style="overflow-x: auto">
+          <table class="table">
+            <thead><tr><th scope="col">Application</th><th scope="col">Connection</th><th scope="col" style="text-align: right">People</th><th scope="col" style="text-align: right">Active, 30 days</th><th scope="col">Last update</th><th scope="col"><span style="position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0)">Action</span></th></tr></thead>
+            <tbody>
+              <sc-for list="{{rows}}" as="r" hint-placeholder-count="8">
+                <tr>
+                  <td><div style="display: flex; align-items: center; gap: 12px"><span class="tile" aria-hidden="true">{{r.letter}}</span><div><div style="font-weight: 600">{{r.name}}</div><div class="small">{{r.kind}}</div></div></div></td>
+                  <td><div style="display: flex; align-items: center; gap: 12px"><div class="conn" aria-hidden="true" style="width: 64px"><span class="node {{r.n1}}"></span><span class="wire {{r.w1}}"></span><span class="node {{r.n2}}"></span><span class="wire {{r.w2}}"></span><span class="node {{r.n3}}"></span></div><span class="badge {{r.tone}}">{{r.state}}</span></div></td>
+                  <td class="num" style="text-align: right">{{r.people}}</td>
+                  <td style="text-align: right; min-width: 150px">
+                    <sc-if value="{{r.hasData}}" hint-placeholder-val="{{ true }}">
+                      <div style="display: flex; align-items: center; justify-content: flex-end; gap: 10px"><span class="num">{{r.active}}</span><span aria-hidden="true" style="width: 64px; height: 6px; border-radius: 3px; background: #E3E9EE; display: inline-block"><span style="display: block; height: 6px; border-radius: 3px; background: #1F5F8B; width: {{r.pct}}"></span></span></div>
+                      <sc-if value="{{r.est}}" hint-placeholder-val="{{ false }}"><div class="small">estimated</div></sc-if>
+                    </sc-if>
+                    <sc-if value="{{r.noData}}" hint-placeholder-val="{{ false }}"><span class="small">No data yet</span></sc-if>
+                  </td>
+                  <td class="small">{{r.updated}}</td>
+                  <td style="text-align: right"><a href="{{r.href}}" class="btn btn-quiet">{{r.action}}</a></td>
+                </tr>
+              </sc-for>
+            </tbody>
+          </table>
+        </div>
+        <sc-if value="{{empty}}" hint-placeholder-val="{{ false }}">
+          <div role="status" style="padding: 36px 12px; text-align: center">
+            <div style="font-weight: 600">No apps match “{{q}}”</div>
+            <p class="small" style="margin: 4px 0 12px">Check the spelling, or connect it if it isn't in your list yet.</p>
+            <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap"><button type="button" class="btn btn-secondary btn-sm" onClick="{{clearQ}}">Clear search</button><a href="Connect.dc.html" class="btn btn-primary btn-sm">Connect an app</a></div>
+          </div>
+        </sc-if>
+        <p class="small" style="margin: 12px 0 10px">{{footer}}</p>
+      </section>
+    </div>
+  </main>
+</div>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"$preview":{"width":1440,"height":1700}}'>
+class Component extends DCLogic {
+  constructor(p) { super(p); this.state = { tab: 'all', q: '', hi: -1, seg: -1 }; }
+  renderVals() {
+    const ok = { n1: 'ok', w1: 'ok', n2: 'ok', w2: 'ok', n3: 'ok', hasData: true, noData: false };
+    const none = { n1: '', w1: '', n2: '', w2: '', n3: '', hasData: false, noData: true };
+    const all = [
+      { letter: 'S', name: 'Slack', kind: 'Built-in connection', ...ok, tone: 'b-ok', state: 'Healthy', people: '412', active: '368', pct: '89%', updated: '2 hours ago', action: 'View', href: '#', group: 'healthy' },
+      { letter: 'G', name: 'Google Workspace', kind: 'Built-in connection', ...ok, tone: 'b-ok', state: 'Healthy', people: '506', active: '471', pct: '93%', updated: '1 hour ago', action: 'View', href: '#', group: 'healthy' },
+      { letter: 'F', name: 'Figma', kind: 'Built with AI', ...ok, n3: 'warn', w2: 'warn', tone: 'b-info', state: 'Partial view', people: '88', active: '61', pct: '69%', updated: 'Today, 09:10', action: 'Fix access', href: 'Connect.dc.html', group: 'attention' },
+      { letter: 'M', name: 'Miro', kind: 'Built with AI', ...ok, tone: 'b-ok', state: 'Healthy', people: '143', active: '97', pct: '68%', est: true, updated: 'Yesterday', action: 'View', href: '#', group: 'healthy' },
+      { letter: 'C', name: 'Calendly', kind: 'Built with AI', ...ok, n1: 'warn', w1: 'warn', n2: '', w2: '', n3: '', tone: 'b-warn', state: 'Connection expired', people: '16', active: '11', pct: '69%', est: true, updated: '3 days ago', action: 'Reconnect', href: 'Connect.dc.html', group: 'attention' },
+      { letter: 'Z', name: 'Zoom', kind: 'Built-in connection', ...ok, n3: 'warn', w2: 'warn', tone: 'b-warn', state: 'Paused for review', people: '298', active: '231', pct: '78%', updated: 'Today, 06:00', action: 'Review count', href: 'Results.dc.html', group: 'attention' },
+      { letter: 'N', name: 'Notion', kind: 'Not connected', ...none, tone: 'b-idle', state: 'With an engineer', people: 'Not yet', updated: 'Sent 2 days ago', action: 'Details', href: '#', group: 'engineer' },
+      { letter: 'A', name: 'Asana', kind: 'Not connected', ...none, tone: 'b-idle', state: 'Needs setup', people: 'Not yet', updated: 'Never', action: 'Connect', href: 'Connect.dc.html', group: 'setup' }
+    ];
+    const segDef = [
+      { id: 'healthy', label: 'Healthy', n: 14, color: '#2E7D4F' },
+      { id: 'attention', label: 'Needs attention', n: 3, color: '#9A6200' },
+      { id: 'setup', label: 'Needs setup', n: 5, color: '#8A96A5' },
+      { id: 'engineer', label: 'With an engineer', n: 2, color: '#1F5F8B' }
+    ];
+    const tabsDef = [{ id: 'all', label: 'All', count: 24 }, ...segDef.map((d) => ({ id: d.id, label: d.label, count: d.n }))];
+    const q = this.state.q.trim().toLowerCase();
+    const rows = all.filter((r) => (this.state.tab === 'all' || r.group === this.state.tab) && (!q || r.name.toLowerCase().includes(q)));
+    const total = tabsDef.find((t) => t.id === this.state.tab).count;
+
+    const vals = [1012, 1030, 1041, 1038, 1065, 1079, 1092, 1088, 1110, 1124, 1131, 1146];
+    const weeks = ['Sep 29', 'Oct 6', 'Oct 13', 'Oct 20', 'Oct 27', 'Nov 3', 'Nov 10', 'Nov 17', 'Nov 24', 'Dec 1', 'Dec 8', 'Dec 15'];
+    const y0 = 900, y1 = 1300, top = 12, bot = 192, left = 44, right = 628;
+    const Y = (v) => Math.round(bot - ((v - y0) / (y1 - y0)) * (bot - top));
+    const step = (right - left) / (vals.length - 1);
+    const X = (i) => Math.round(left + i * step);
+    const hi = this.state.hi;
+    const pts = vals.map((v, i) => ({ x: X(i), y: Y(v), r: i === hi || i === vals.length - 1 ? 5 : 0, hx: Math.round(X(i) - step / 2), hw: Math.round(step), enter: () => this.setState({ hi: i }) }));
+    const C = 2 * Math.PI * 58;
+    let acc = 0;
+    const segs = segDef.map((d, i) => {
+      const len = (d.n / 24) * C;
+      const seg = { ...d, dash: `${Math.max(len - 3, 0).toFixed(1)} ${C.toFixed(1)}`, off: (-acc).toFixed(1), w: this.state.seg === i ? 22 : 18, rowBg: this.state.seg === i ? '#F3F6F8' : 'transparent', enter: () => this.setState({ seg: i }), filter: () => this.setState({ tab: d.id }) };
+      acc += len; return seg;
+    });
+    const sel = segDef[this.state.seg];
+    return {
+      tabs: tabsDef.map((t) => ({ ...t, sel: t.id === this.state.tab ? 'true' : 'false', pick: () => this.setState({ tab: t.id }) })),
+      rows, q: this.state.q,
+      setQ: (e) => this.setState({ q: e.target.value }), clearQ: () => this.setState({ q: '' }),
+      empty: rows.length === 0, footer: rows.length === 0 ? '' : `Showing ${rows.length} of ${total} apps`,
+      yTicks: [1000, 1100, 1200, 1300].map((v) => ({ y: Y(v), ty: Y(v) + 4, label: v.toLocaleString('en-US') })),
+      accessY: Y(1284), accessLabelY: Y(1284) - 6,
+      linePath: pts.map((p, i) => `${i ? 'L' : 'M'}${p.x} ${p.y}`).join(' '),
+      pts, leave: () => this.setState({ hi: -1 }),
+      xLabels: [0, 4, 8, 11].map((i) => ({ x: X(i), label: weeks[i] })),
+      endX: X(11) - 8, endLabelY: Y(1146) + 20,
+      trendDelta: (vals[11] - vals[0]).toLocaleString('en-US'),
+      hasHi: hi >= 0, hiX: hi >= 0 ? X(hi) : 0, tipLeft: hi >= 0 ? `${(X(hi) / 640) * 100}%` : '0%',
+      hiWeek: hi >= 0 ? weeks[hi] : '', hiValue: hi >= 0 ? vals[hi].toLocaleString('en-US') : '', hiPct: hi >= 0 ? Math.round((vals[hi] / 1284) * 100) + '%' : '',
+      segs, leaveSeg: () => this.setState({ seg: -1 }),
+      centerNum: sel ? sel.n : 24, centerLabel: sel ? sel.label : 'apps found'
+    };
+  }
+}
+</script>
+</body>
+</html>

@@ -1,0 +1,23 @@
+services:
+  - type: web
+    name: integration-builder
+    runtime: docker
+    plan: free
+    healthCheckPath: /api/jobs
+    envVars:
+      - key: MODEL_PROVIDER
+        value: gemini
+      - key: MODEL_NAME
+        value: gemini-3.5-flash-lite
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: FALLBACK_PROVIDER
+        value: groq
+      - key: FALLBACK_MODEL_NAME
+        value: openai/gpt-oss-120b
+      - key: GROQ_API_KEY
+        sync: false
+      - key: DATA_DIR
+        value: ./data
+      - key: DATABASE_URL
+        value: sqlite:///./data/app.db

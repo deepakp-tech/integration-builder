@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Sidebar</title>
+<script src="./support.js"></script>
+<link rel="stylesheet" href="./tokens.css">
+</head>
+<body>
+<x-dc>
+<helmet>
+<link href="https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<style>body{margin:0}</style>
+</helmet>
+<nav aria-label="Main" style="width: 232px; min-height: {{minH}}; box-sizing: border-box; background: #1A2230; color: #C9D3DE; padding: 20px 14px; display: flex; flex-direction: column; gap: 24px; font-family: 'Public Sans', system-ui, sans-serif">
+  <a href="Main.dc.html" style="display: flex; align-items: center; gap: 10px; text-decoration: none; color: #FFFFFF; padding: 4px 8px">
+    <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true"><rect x="1" y="1" width="24" height="24" rx="6" fill="none" stroke="#7FB2D6" stroke-width="2"></rect><circle cx="8" cy="13" r="2.5" fill="#7FB2D6"></circle><circle cx="18" cy="13" r="2.5" fill="#FFFFFF"></circle><path d="M10.5 13h5" stroke="#FFFFFF" stroke-width="2"></path></svg>
+    <span style="font-weight: 700; font-size: 16px; letter-spacing: -0.01em">SaaS Manager</span>
+  </a>
+  <ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px">
+    <sc-for list="{{items}}" as="it" hint-placeholder-count="5">
+      <li><a href="{{it.href}}" aria-current="{{it.current}}" style="display: flex; align-items: center; gap: 12px; height: 40px; padding: 0 10px; border-radius: 8px; text-decoration: none; font-size: 14px; font-weight: {{it.weight}}; color: {{it.color}}; background: {{it.bg}}">
+        <span aria-hidden="true" style="width: 18px; height: 2px; border-radius: 2px; background: {{it.mark}}"></span>{{it.label}}<sc-if value="{{it.count}}" hint-placeholder-val="{{ false }}"><span style="margin-left: auto; min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; border-radius: 999px; background: #9A6200; color: #FFFFFF; font-size: 12px; font-weight: 700; display: inline-flex; align-items: center; justify-content: center">{{it.count}}</span></sc-if>
+      </a></li>
+    </sc-for>
+  </ul>
+  <div style="margin-top: auto; display: flex; align-items: center; gap: 10px; padding: 12px 8px; border-top: 1px solid #26303F">
+    <span aria-hidden="true" style="width: 32px; height: 32px; border-radius: 999px; background: #26303F; color: #FFFFFF; display: inline-flex; align-items: center; justify-content: center; font-weight: 700; font-size: 13px">PS</span>
+    <div style="min-width: 0"><div style="color: #FFFFFF; font-size: 14px; font-weight: 600">Priya Sharma</div><div style="font-size: 12px; color: #A9B6C4">Northwind, IT admin</div></div>
+  </div>
+</nav>
+</x-dc>
+<script type="text/x-dc" data-dc-script data-props='{"active":{"editor":"enum","options":["overview","apps","people","connectors","activity"],"default":"overview"},"minH":{"editor":null,"default":"900px"},"$preview":{"width":232,"height":900}}'>
+class Component extends DCLogic {
+  renderVals() {
+    const a = this.props.active ?? 'overview';
+    const list = [
+      { id: 'overview', label: 'Overview', href: 'Main.dc.html', count: 3 },
+      { id: 'apps', label: 'Applications', href: 'Main.dc.html#apps' },
+      { id: 'people', label: 'People', href: 'Person.dc.html' },
+      { id: 'connectors', label: 'Connect an app', href: 'Connect.dc.html' },
+      { id: 'activity', label: 'Activity log', href: '#activity' }
+    ];
+    return {
+      minH: this.props.minH ?? '900px',
+      items: list.map((it) => {
+        const on = it.id === a;
+        return { ...it, current: on ? 'page' : undefined, weight: on ? 600 : 500, color: on ? '#FFFFFF' : '#C9D3DE', bg: on ? '#26303F' : 'transparent', mark: on ? '#7FB2D6' : 'transparent', count: it.count || false };
+      })
+    };
+  }
+}
+</script>
+</body>
+</html>
