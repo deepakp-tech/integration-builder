@@ -324,7 +324,7 @@ def test_gemini_error_names_the_finish_reason(monkeypatch, body, expected):
     assert "secret" not in str(e.value)
 
 
-def test_gemini_bounds_output_and_thinking_and_logs_finish_reason(monkeypatch, caplog):
+def test_gemini_bounds_output_and_logs_finish_reason(monkeypatch, caplog):
     from model.providers import gemini
 
     sent = {}
@@ -338,5 +338,17 @@ def test_gemini_bounds_output_and_thinking_and_logs_finish_reason(monkeypatch, c
     with caplog.at_level(logging.INFO, logger="model.adapter.gemini"):
         gemini.GeminiProvider("m", "k").complete("p", TOY_SCHEMA)
     assert sent["maxOutputTokens"] == 8192
-    assert sent["thinkingConfig"] == {"thinkingLevel": "minimal"}
+    assert "thinkingConfig" not in sent
     assert "finishReason=STOP" in caplog.text
+
+
+def test_gemini_400_reports_only_the_error_message(monkeypatch, caplog):
+    from model.providers import gemini
+
+    body = {"error": {"message": "Bad field x for key SEKRIT", "details": ["do-not-log"]}}
+    monkeypatch.setattr(gemini.httpx, "post", lambda url, **kw: httpx.Response(400, json=body))
+    with pytest.raises(ProviderError, match="HTTP 400: Bad field x") as e:
+        gemini.GeminiProvider("m", "SEKRIT").complete("p", TOY_SCHEMA)
+    for text in (str(e.value), caplog.text):
+        assert "SEKRIT" not in text and "do-not-log" not in text
+    assert "Bad field x" in caplog.text

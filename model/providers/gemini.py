@@ -13,8 +13,15 @@ from model.adapter import ProviderError
 
 log = logging.getLogger("model.adapter.gemini")
 MAX_OUTPUT_TOKENS = 8192
-THINKING_LEVEL = "minimal"  # the lowest level; the profile is extraction, not reasoning
 BASE = "https://generativelanguage.googleapis.com/v1beta/models"
+
+
+def _error_message(response: httpx.Response) -> str:
+    """Only Google's ``error.message`` field, shortened; nothing else from the body."""
+    try:
+        return str(response.json()["error"]["message"])[:500]
+    except (ValueError, KeyError, TypeError):
+        return "no error message"
 
 
 def _finish_reason(data: Any) -> str:
@@ -48,7 +55,6 @@ class GeminiProvider:
                 "responseJsonSchema": json_schema,
                 "temperature": 0,
                 "maxOutputTokens": MAX_OUTPUT_TOKENS,
-                "thinkingConfig": {"thinkingLevel": THINKING_LEVEL},
             },
         }
         try:
@@ -61,7 +67,11 @@ class GeminiProvider:
         except httpx.HTTPError as e:
             raise ProviderError(f"gemini request failed: {type(e).__name__}") from None
         if r.status_code != 200:
-            raise ProviderError(f"gemini returned HTTP {r.status_code}")
+            reason = _error_message(r).replace(self._key, "[redacted]")
+            log.warning(
+                json.dumps({"event": "gemini_error", "status": r.status_code, "message": reason})
+            )
+            raise ProviderError(f"gemini returned HTTP {r.status_code}: {reason}")
         data: Any = None
         try:
             data = r.json()

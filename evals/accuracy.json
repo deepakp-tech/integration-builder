@@ -1,10 +1,10 @@
 {
-  "error": "ProviderError: gemini returned HTTP 400",
+  "error": "ProviderError: gemini response not parseable: JSONDecodeError (finishReason=MAX_TOKENS, candidatesTokenCount=316, thoughtsTokenCount=7861)",
   "field_accuracy": null,
   "model": "gemini-3.8-flash",
   "prompt_hash": "ce7289cd55f34c8f99db294bb2e5de0f5812802b9bcd001d226ce1ff513cacca",
   "provider": "gemini",
-  "run_at": "2026-12-17T02:19:58Z",
+  "run_at": "2026-12-17T02:27:09Z",
   "status": "failed",
   "unscored": [
     "rate_limit"
