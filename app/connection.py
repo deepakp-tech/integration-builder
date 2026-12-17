@@ -7,12 +7,14 @@ member step, filtered to the caller). The filter is read from the member step's
 
 The role comes from the member step's own ``role`` mapping: ``admin`` → admin token, anything
 else → user token. When the role can't be read, the answer is unknown (``token_role`` None),
-never "user".
+never "user". Implemented for Calendly only (``ROLE_CHECK_HOSTS``); for other apps nothing is
+sent and the role is unknown.
 """
 
 import re
 from dataclasses import dataclass, field
 from typing import Any
+from urllib.parse import urlsplit
 
 import httpx
 
@@ -23,6 +25,7 @@ from ce_runtime.jsonpath import find
 from ce_runtime.transforms import TransformError, apply
 from schema import Role, TokenRole
 
+ROLE_CHECK_HOSTS = frozenset({"api.calendly.com"})  # other apps: role reported as unknown
 _TEMPLATE = re.compile(r"\{([A-Za-z_][A-Za-z0-9_]*)\.([A-Za-z0-9_.]+)\}")
 
 
@@ -79,6 +82,8 @@ def check_token(profile: dict[str, Any], client: Client) -> ConnectionResult:
     def done(outcome: str, role: TokenRole | None = None) -> ConnectionResult:
         return ConnectionResult(outcome, role, technical, requests)
 
+    if urlsplit(profile["base_url"]).hostname not in ROLE_CHECK_HOSTS:
+        return done("unknown")  # the own-membership lookup is only known to work for Calendly
     if me_step is None or not members or me_step["path_bindings"]:
         return done("unknown")
     try:
