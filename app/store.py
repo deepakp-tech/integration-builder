@@ -1,0 +1,85 @@
+"""SQLite store. Holds no tokens or secrets (hard rule 2): there is no column for them."""
+
+import sqlite3
+from pathlib import Path
+
+TABLES: dict[str, str] = {
+    "jobs": """
+        CREATE TABLE IF NOT EXISTS jobs (
+            id TEXT PRIMARY KEY,
+            app_name TEXT NOT NULL,
+            docs_url TEXT,
+            state TEXT NOT NULL,
+            state_reason TEXT,
+            model_input_tokens INTEGER NOT NULL DEFAULT 0,
+            model_output_tokens INTEGER NOT NULL DEFAULT 0,
+            cost_usd REAL NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            updated_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        )""",
+    "steps": """
+        CREATE TABLE IF NOT EXISTS steps (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+            seq INTEGER NOT NULL,
+            name TEXT NOT NULL,
+            status TEXT NOT NULL,
+            detail_json TEXT,
+            started_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            ended_at TEXT,
+            UNIQUE (job_id, seq)
+        )""",
+    "recordings": """
+        CREATE TABLE IF NOT EXISTS recordings (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+            path TEXT NOT NULL,
+            sha256 TEXT NOT NULL,
+            request_count INTEGER NOT NULL DEFAULT 0,
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        )""",
+    "connectors": """
+        CREATE TABLE IF NOT EXISTS connectors (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+            app_id TEXT NOT NULL,
+            version TEXT NOT NULL,
+            config_json TEXT NOT NULL,
+            code_path TEXT,
+            content_hash TEXT NOT NULL,
+            created_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now')),
+            UNIQUE (app_id, version)
+        )""",
+    "approvals": """
+        CREATE TABLE IF NOT EXISTS approvals (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+            kind TEXT NOT NULL CHECK (kind IN ('plan', 'results')),
+            content_hash TEXT NOT NULL,
+            expected_count TEXT,
+            acknowledgment TEXT,
+            approved_at TEXT NOT NULL DEFAULT (strftime('%Y-%m-%dT%H:%M:%fZ','now'))
+        )""",
+}
+
+
+def connect(database_url: str | Path) -> sqlite3.Connection:
+    """Open SQLite from ``sqlite:///path`` (or a plain path) with foreign keys on."""
+    url = str(database_url)
+    if "://" in url:
+        if not url.startswith("sqlite:///"):
+            raise ValueError("only sqlite:/// URLs are supported")
+        url = url.removeprefix("sqlite:///")
+    if url != ":memory:":
+        Path(url).parent.mkdir(parents=True, exist_ok=True)
+    conn = sqlite3.connect(url)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA foreign_keys = ON")
+    return conn
+
+
+def init_db(conn: sqlite3.Connection) -> None:
+    """Create all tables; safe to run any number of times."""
+    with conn:
+        for ddl in TABLES.values():
+            conn.execute(ddl)

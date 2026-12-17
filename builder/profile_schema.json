@@ -1,0 +1,553 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "builder/profile_schema.json",
+  "title": "Connector profile",
+  "description": "What the model produces in Extract (T05). Read-only: GET steps only. No confidence or score fields; checks are written by verify.py, never by the model. Cross-references (step IDs) are checked by builder/profile.py:validate_profile.",
+  "type": "object",
+  "required": [
+    "result"
+  ],
+  "properties": {
+    "result": {
+      "enum": [
+        "supported",
+        "unsupported_pattern"
+      ]
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1
+    },
+    "base_url": {
+      "type": "string",
+      "pattern": "^https://[^/]+"
+    },
+    "auth": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "type",
+        "token_kinds",
+        "required_scopes"
+      ],
+      "properties": {
+        "type": {
+          "enum": [
+            "bearer"
+          ]
+        },
+        "token_kinds": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          }
+        },
+        "required_scopes": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "pagination": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "strategy",
+        "next",
+        "page_size_param",
+        "sandbox_page_size"
+      ],
+      "properties": {
+        "strategy": {
+          "enum": [
+            "cursor_next_url"
+          ]
+        },
+        "next": {
+          "type": "string",
+          "pattern": "^\\$"
+        },
+        "page_size_param": {
+          "type": "string",
+          "minLength": 1
+        },
+        "sandbox_page_size": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 2
+        }
+      }
+    },
+    "rate_limit": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "limit_header",
+        "reset_header",
+        "budget_fraction"
+      ],
+      "properties": {
+        "limit_header": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "reset_header": {
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "budget_fraction": {
+          "type": "number",
+          "exclusiveMinimum": 0,
+          "maximum": 1
+        }
+      }
+    },
+    "steps": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "id",
+          "method",
+          "path",
+          "params",
+          "path_bindings",
+          "paginate",
+          "extract",
+          "bind_as",
+          "on_403"
+        ],
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-z][a-z0-9_]*$"
+          },
+          "method": {
+            "enum": [
+              "GET"
+            ]
+          },
+          "path": {
+            "type": "string",
+            "pattern": "^/"
+          },
+          "params": {
+            "type": "object",
+            "propertyNames": {
+              "not": {
+                "enum": [
+                  "confidence",
+                  "score"
+                ]
+              }
+            },
+            "additionalProperties": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          },
+          "path_bindings": {
+            "type": "object",
+            "propertyNames": {
+              "not": {
+                "enum": [
+                  "confidence",
+                  "score"
+                ]
+              }
+            },
+            "additionalProperties": {
+              "type": "string"
+            }
+          },
+          "paginate": {
+            "type": "boolean"
+          },
+          "extract": {
+            "type": "string",
+            "pattern": "^\\$"
+          },
+          "bind_as": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "on_403": {
+            "oneOf": [
+              {
+                "enum": [
+                  "mark_forbidden",
+                  "fail"
+                ]
+              },
+              {
+                "type": "object",
+                "additionalProperties": false,
+                "required": [
+                  "fallback",
+                  "coverage"
+                ],
+                "properties": {
+                  "fallback": {
+                    "type": "string",
+                    "pattern": "^[a-z][a-z0-9_]*$"
+                  },
+                  "coverage": {
+                    "const": "partial"
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "mappings": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "User",
+        "UsageMetric"
+      ],
+      "properties": {
+        "User": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "step",
+              "target",
+              "transform",
+              "reason"
+            ],
+            "properties": {
+              "step": {
+                "type": "string",
+                "minLength": 1
+              },
+              "target": {
+                "enum": [
+                  "tenant_id",
+                  "app_id",
+                  "source_user_id",
+                  "email",
+                  "display_name",
+                  "status",
+                  "role_raw",
+                  "role",
+                  "license_raw",
+                  "license_tier",
+                  "created_at",
+                  "last_active_at",
+                  "raw"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "pattern": "^\\$"
+              },
+              "transform": {
+                "$ref": "#/$defs/transform"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "if": {
+              "properties": {
+                "transform": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "const"
+                      ]
+                    },
+                    {
+                      "const": "count"
+                    }
+                  ]
+                }
+              }
+            },
+            "else": {
+              "required": [
+                "source"
+              ]
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "transform": {
+                      "type": "object",
+                      "required": [
+                        "const"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "not": {
+                    "required": [
+                      "source"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        },
+        "UsageMetric": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "step",
+              "target",
+              "transform",
+              "reason"
+            ],
+            "properties": {
+              "step": {
+                "type": "string",
+                "minLength": 1
+              },
+              "target": {
+                "enum": [
+                  "user_ref",
+                  "metric",
+                  "value",
+                  "period_start",
+                  "period_end",
+                  "is_proxy"
+                ]
+              },
+              "source": {
+                "type": "string",
+                "pattern": "^\\$"
+              },
+              "transform": {
+                "$ref": "#/$defs/transform"
+              },
+              "reason": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "if": {
+              "properties": {
+                "transform": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "required": [
+                        "const"
+                      ]
+                    },
+                    {
+                      "const": "count"
+                    }
+                  ]
+                }
+              }
+            },
+            "else": {
+              "required": [
+                "source"
+              ]
+            },
+            "allOf": [
+              {
+                "if": {
+                  "properties": {
+                    "transform": {
+                      "type": "object",
+                      "required": [
+                        "const"
+                      ]
+                    }
+                  }
+                },
+                "then": {
+                  "not": {
+                    "required": [
+                      "source"
+                    ]
+                  }
+                }
+              }
+            ]
+          }
+        }
+      }
+    },
+    "capabilities": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": [
+        "has_last_active",
+        "usage_is_proxy",
+        "coverage"
+      ],
+      "properties": {
+        "has_last_active": {
+          "type": "boolean"
+        },
+        "usage_is_proxy": {
+          "type": "boolean"
+        },
+        "coverage": {
+          "enum": [
+            "full",
+            "partial"
+          ]
+        }
+      }
+    }
+  },
+  "additionalProperties": false,
+  "allOf": [
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "supported"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "base_url",
+          "auth",
+          "pagination",
+          "rate_limit",
+          "steps",
+          "mappings",
+          "capabilities"
+        ]
+      }
+    },
+    {
+      "if": {
+        "properties": {
+          "result": {
+            "const": "unsupported_pattern"
+          }
+        }
+      },
+      "then": {
+        "required": [
+          "reason"
+        ]
+      }
+    }
+  ],
+  "$defs": {
+    "transform": {
+      "oneOf": [
+        {
+          "enum": [
+            "identity",
+            "lowercase",
+            "stable_id",
+            "parse_datetime_utc",
+            "day_start_utc",
+            "to_int",
+            "to_float",
+            "to_bool",
+            "count"
+          ]
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "map"
+          ],
+          "properties": {
+            "map": {
+              "type": "object",
+              "minProperties": 1,
+              "propertyNames": {
+                "not": {
+                  "enum": [
+                    "confidence",
+                    "score"
+                  ]
+                }
+              },
+              "additionalProperties": {
+                "type": [
+                  "string",
+                  "number",
+                  "boolean",
+                  "null"
+                ]
+              }
+            },
+            "default": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "const"
+          ],
+          "properties": {
+            "const": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "default"
+          ],
+          "properties": {
+            "default": {
+              "type": [
+                "string",
+                "number",
+                "boolean",
+                "null"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  }
+}

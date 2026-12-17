@@ -1,0 +1,14 @@
+pyproject.toml
+app/__init__.py
+builder/__init__.py
+integration_builder.egg-info/PKG-INFO
+integration_builder.egg-info/SOURCES.txt
+integration_builder.egg-info/dependency_links.txt
+integration_builder.egg-info/requires.txt
+integration_builder.egg-info/top_level.txt
+model/__init__.py
+model/providers/__init__.py
+tests/test_adapter.py
+tests/test_contracts.py
+tests/test_schema.py
+tests/test_store.py
