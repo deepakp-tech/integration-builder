@@ -1,6 +1,6 @@
 import { errors } from '../copy/common';
 import type {
-  Approval, ConnectionTest, ExpectedCount, Job, JobDetail, Plan, Results, TokenStatus,
+  Approval, ConnectionTest, ExpectedCount, Job, JobDetail, Plan, Results, SafetyDemo, TokenStatus,
 } from './types';
 
 export class ApiError extends Error {
@@ -59,6 +59,7 @@ export const api = {
     request<Approval>('POST', `${job(id)}/approvals/results`, {
       decision, content_hash, expected_count, acknowledgment,
     }),
+  safetyDemo: (id: string) => request<SafetyDemo>('POST', `${job(id)}/safety-demo`, {}),
   getDetail: (id: string) => request<JobDetail>('GET', `${job(id)}/detail`),
   traceUrl: (id: string) => `/api${job(id)}/trace`,
 };

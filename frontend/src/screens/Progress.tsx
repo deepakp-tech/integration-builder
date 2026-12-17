@@ -1,14 +1,17 @@
 import { Ban, Check, CheckCircle2, Loader2, X } from 'lucide-react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 
-import { api } from '../api/client';
+import { api, ApiError } from '../api/client';
 import { useJob, useLoad } from '../api/hooks';
-import type { Fault, Job } from '../api/types';
+import type { Fault, Job, SafetyDemo } from '../api/types';
 import { Banner } from '../components/Banner';
-import { buttonClass } from '../components/Button';
+import { Button, buttonClass } from '../components/Button';
 import { FlowHeader } from '../components/FlowHeader';
 import { SkeletonRows } from '../components/Skeleton';
+import { useToast } from '../components/Toasts';
+import { safety, toast } from '../copy/dashboard';
+import { errors } from '../copy/common';
 import { progress as copy } from '../copy/screens';
 import { appName, Dropped, JobStop, keyNoteFor, TechnicalLink } from './shared';
 
@@ -83,6 +86,25 @@ export default function Progress() {
   const detail = useLoad(() => api.getDetail(id), tech && signature !== null ? `${id}:${signature}` : null);
   const app = appName(job);
   const done = !!job && DONE.includes(job.state);
+  const [attempts, setAttempts] = useState<SafetyDemo[]>([]);
+  const [problem, setProblem] = useState<string | null>(null);
+  const notify = useToast();
+  const held = job?.state === 'HELD_FOR_REVIEW';
+  useEffect(() => {
+    if (!held || sessionStorage.getItem(`held-toast:${id}`)) return;
+    sessionStorage.setItem(`held-toast:${id}`, '1');
+    notify(toast.held);
+  }, [held, id, notify]);
+  const hasPlan = !!job && !['NEW', 'INGESTING', 'PROFILING', 'VERIFYING', 'NEEDS_SPEC', 'NEEDS_REVIEW'].includes(job.state);
+  const tryWrite = async () => {
+    setProblem(null);
+    try {
+      const entry = await api.safetyDemo(id);
+      setAttempts((a) => [entry, ...a]);
+    } catch (e) {
+      setProblem(e instanceof ApiError ? e.message : errors.unknown);
+    }
+  };
   const times = new Map(detail.data?.steps.map((s) => [s.seq, s.started_at]));
 
   if (error?.status === 404) return <Banner tone="risk" title={error.message} />;
@@ -110,6 +132,29 @@ export default function Progress() {
                 {copy.tech}
               </label>
             </div>
+            {hasPlan && (
+              <div className="mb-3 flex flex-wrap items-center gap-3">
+                <Button variant="secondary" small onClick={tryWrite}>{safety.button}</Button>
+                <span className="small">{safety.note}</span>
+              </div>
+            )}
+            {problem && <p className="err" role="alert">{problem}</p>}
+            <ol aria-live="polite">
+              {attempts.map((a, i) => (
+                <li key={attempts.length - i} className="enter flex items-start gap-3 border-t border-line-2 bg-brick-soft px-2.5 py-3 text-brick-ink">
+                  <Ban size={18} role="img" aria-label={copy.blocked} className="mt-0.5 flex-none text-brick" />
+                  <div className="min-w-0 flex-1 text-sm font-semibold">
+                    {a.reason}
+                    {tech && (
+                      <div className="mono mt-1 break-all font-normal">
+                        {a.technical.method} https://{a.technical.host}{a.technical.path}, {copy.blocked.toLowerCase()} ({a.technical.rule}). {safety.never}.
+                      </div>
+                    )}
+                  </div>
+                  <time className="small num flex-none">{time(a.at)}</time>
+                </li>
+              ))}
+            </ol>
             {job.steps.length === 0 && <p className="small">{copy.waiting}</p>}
             <ol aria-live="polite">
               {[...job.steps].reverse().map((s) => (

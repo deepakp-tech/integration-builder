@@ -10,7 +10,9 @@ import { Button, buttonClass } from '../components/Button';
 import { FlowHeader } from '../components/FlowHeader';
 import { SealedApproval } from '../components/SealedApproval';
 import { SkeletonRows } from '../components/Skeleton';
+import { useToast } from '../components/Toasts';
 import { errors } from '../copy/common';
+import { toast } from '../copy/dashboard';
 import { plan as copy, progress } from '../copy/screens';
 import { appName, Dropped, EscalationBanner, JobStop, keyNoteFor, memory, TechnicalLink } from './shared';
 
@@ -20,6 +22,7 @@ export default function Plan() {
   // the plan exists once the job reaches approval; reload it if the job moves
   const plan = useLoad(() => api.getPlan(id), job ? `${id}:${job.state}` : null);
   const [tech, setTech] = useState(false);
+  const notify = useToast();
   const [approving, setApproving] = useState(false);
   const [approved, setApproved] = useState(false);
   const [problem, setProblem] = useState<string | null>(null);
@@ -41,6 +44,7 @@ export default function Plan() {
     try {
       await api.decidePlan(id, 'approve', data!.content_hash);
       setApproved(true);
+      notify(toast.planSealed);
       refresh();
     } catch (e) {
       setProblem(e instanceof ApiError ? e.message : errors.unknown);

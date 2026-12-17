@@ -2,14 +2,22 @@ import { Link, useLocation } from 'react-router-dom';
 
 import type { Job } from '../api/types';
 import { nav } from '../copy/common';
+import { palette } from '../copy/dashboard';
 import { attentionCount, jobPath } from './jobs';
 
 /** `job` is the newest job, if any. The reference's user block is left out: there is no sign-in,
  *  and a made-up person must not appear next to real data. */
-export function Sidebar({ jobs }: { jobs: Job[] }) {
+interface Props {
+  jobs: Job[];
+  /** Attention items that aren't jobs (the dashboards' sample apps). */
+  extraAttention?: number;
+  onSearch?: () => void;
+}
+
+export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
   const { pathname } = useLocation();
   const job = jobs[0];
-  const attention = attentionCount(jobs);
+  const attention = attentionCount(jobs) + extraAttention;
   const onJob = pathname.startsWith('/jobs/');
   const items = [
     { to: '/', label: nav.overview, on: pathname === '/', count: attention },
@@ -28,6 +36,11 @@ export function Sidebar({ jobs }: { jobs: Job[] }) {
         </svg>
         {nav.product}
       </Link>
+      {onSearch && (
+        <button type="button" onClick={onSearch} className="sidebar-link flex h-9 items-center justify-between rounded-md bg-night-2 px-2.5 text-sm text-night-text hover:text-paper">
+          {palette.open} <span className="mono">{palette.shortcut}</span>
+        </button>
+      )}
       <ul className="flex flex-col gap-0.5">
         {items.map((it) => (
           <li key={it.label}>

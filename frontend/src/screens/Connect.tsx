@@ -11,7 +11,9 @@ import { Button, buttonClass } from '../components/Button';
 import { ConnectionLine } from '../components/ConnectionLine';
 import { Field } from '../components/Field';
 import { FlowHeader } from '../components/FlowHeader';
+import { useToast } from '../components/Toasts';
 import { errors } from '../copy/common';
+import { toast } from '../copy/dashboard';
 import { connect as copy } from '../copy/screens';
 import { appName, Dropped, JobStop, keyNoteFor, memory } from './shared';
 
@@ -74,6 +76,7 @@ function KeySteps({ job, onTested }: { job: Job; onTested: () => void }) {
   const [problem, setProblem] = useState<string | null>(null);
   const [result, setResult] = useState<ConnectionTest | null>(null);
   const [accepted, setAccepted] = useState(false);
+  const notify = useToast();
 
   const reset = () => {
     setToken('');
@@ -91,6 +94,7 @@ function KeySteps({ job, onTested }: { job: Job; onTested: () => void }) {
       const res = await api.testConnection(job.id);
       memory.setRole(job.id, res.token_role);
       setResult(res);
+      if (res.token_role) notify(toast.verified(res.token_role));
       onTested();
     } catch (e) {
       setProblem(message(e));

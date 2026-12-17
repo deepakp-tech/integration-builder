@@ -20,8 +20,10 @@ export default {
     boxShadow: { none: 'none', lift: colour('lift'), focus: colour('focus') },
     fontFamily: { sans: colour('sans'), mono: colour('mono') },
     extend: {
-      width: { sidebar: '232px' },
-      maxWidth: { plan: '860px' },
+      width: { sidebar: '232px', drawer: '440px', palette: '560px', tip: '300px' },
+      maxHeight: { palette: '480px' },
+      gridTemplateColumns: { bars: '150px 1fr 96px', timeline: '150px 1fr 110px' },
+      maxWidth: { plan: '860px', calendar: '280px', 20: '80px' },
       flex: { main: '999 1 540px', side: '1 1 300px', half: '1 1 260px' },
       height: { hair: '3px' },
       borderWidth: { 3: '3px' },

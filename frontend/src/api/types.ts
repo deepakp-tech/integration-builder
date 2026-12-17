@@ -126,6 +126,14 @@ export interface Results {
   faults: Fault[];
 }
 
+export interface SafetyDemo {
+  at: string;
+  allowed: false;
+  sent: false;
+  reason: string;
+  technical: { method: string; host: string; path: string; rule: string };
+}
+
 export interface HoldReason {
   check: string;
   entity: string;

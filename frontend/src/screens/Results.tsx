@@ -13,7 +13,9 @@ import { Field } from '../components/Field';
 import { FlowHeader } from '../components/FlowHeader';
 import { SkeletonRows } from '../components/Skeleton';
 import { StateMessage } from '../components/StateMessage';
+import { useToast } from '../components/Toasts';
 import { errors } from '../copy/common';
+import { toast } from '../copy/dashboard';
 import { plan as planCopy, results as copy } from '../copy/screens';
 import { isMismatch, parseExpected } from './results-logic';
 import { appName, Dropped, EscalationBanner, JobStop, keyNoteFor, memory, TechnicalLink } from './shared';
@@ -157,6 +159,7 @@ function Approve({ data, job, onDone }: { data: ResultsData; job: Job; onDone: (
   const found = data.people.members;
   const [input, setInput] = useState('');
   const [ack, setAck] = useState(false);
+  const notify = useToast();
   const [refused, setRefused] = useState(false);
   const [busy, setBusy] = useState(false);
   const [approved, setApproved] = useState(false);
@@ -187,6 +190,7 @@ function Approve({ data, job, onDone }: { data: ResultsData; job: Job; onDone: (
     try {
       await api.decideResults(job.id, 'approve', data.content_hash, expected, mismatch ? copy.ackSent(found) : null);
       setApproved(true);
+      notify(toast.resultsSealed);
       onDone();
     } catch (e) {
       if (e instanceof ApiError && e.code === 'count_mismatch') setRefused(true);
