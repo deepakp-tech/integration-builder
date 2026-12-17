@@ -8,14 +8,22 @@ event payloads: `docs/api.md`. Visual rules: `docs/design.md`. This file explain
 An admin names an app (Calendly is the reference). The system finds the app's OpenAPI spec, asks a
 model for a **config** (typed steps + declarative mappings), checks that config against the spec with
 deterministic code, renders it into readable Python, and tests it against the live API through an
-egress proxy inside a locked-down sandbox. The admin approves twice: the plan before any data is read,
+egress guard (`ce_runtime/egress.py`).
+
+> **Egress.** MVP: an in-process egress guard enforces GET/HEAD and the confirmed host; production adds network-level isolation (proxy and sandbox).
+> Where this file describes the proxy or sandbox, that is the production design; in the MVP the
+> egress guard does the proxy's work (method and host checks, token, record, replay) in process,
+> and `harness/faults.py` injects faults on top of replay.
+ The admin approves twice: the plan before any data is read,
 and the results before production. Only complete, verified runs are published.
 
 Design principles:
 - **The AI writes a config, not code.** A config can be verified against the spec, diffed and reviewed.
   Fixed code (`ce_runtime` + renderer) does everything that must be reliable.
-- **Enforcement lives in infrastructure.** The proxy, sandbox and harness decide what is allowed and
-  what passed, outside anything the model or generated code can change.
+- **Enforcement lives in fixed code and infrastructure.** The egress guard and harness (MVP), plus the
+  proxy and sandbox (production), decide what is allowed and what passed, outside anything the model
+  or generated code can change. Connector code may import only `ce_runtime` and a few pure stdlib
+  modules (`builder/render.py: check_imports`).
 - **Unknown is never zero.** "Empty", "forbidden" and "failed" are different results everywhere.
 - **Read-only.** Only GET/HEAD ever reaches a vendor.
 
@@ -71,9 +79,10 @@ flowchart LR
 | Render | `builder/render.py` | Config → readable Python importing `ce_runtime`; hash of config + code. |
 | Model adapter | `model/adapter.py` | Provider-agnostic structured-output call; logs tokens and cost. `fake` provider replays recordings in tests. |
 | ce_runtime | `ce_runtime/` | Fixed engine: step executor, JSONPath, transforms, mappings, cursor paginator, error ladder, structured JSON logs. |
-| Harness | `harness/` | Record and replay runs, run fixed assertions and the fault suite. Lives outside the sandbox. |
-| Proxy | `proxy/addon.py` | GET/HEAD only, confirmed host only, adds and scrubs the token, records, replays, injects faults, logs every request. |
-| Sandbox | `sandbox/` | Runs the rendered connector: non-root, read-only filesystem, resource limits, internal network only. |
+| Egress guard | `ce_runtime/egress.py` | MVP: GET/HEAD only, confirmed host only, adds the token, records (scrubbed), replays; blocks are logged. |
+| Harness | `harness/` | Fixed replay assertions, fault injection over replay, live record helpers. Lives outside the sandbox. |
+| Proxy (production) | `proxy/addon.py` | GET/HEAD only, confirmed host only, adds and scrubs the token, records, replays, injects faults, logs every request. |
+| Sandbox (production) | `sandbox/` | Runs the rendered connector: non-root, read-only filesystem, resource limits, internal network only. |
 
 ## 3. End-to-end flow
 
@@ -195,11 +204,11 @@ Every admin-visible state has a plain message and one next step (PRD, "Plain-lan
 
 | Boundary | Enforced by | Guarantee |
 | --- | --- | --- |
-| Vendor writes | Proxy | Only GET/HEAD leave the system; anything else gets 403 and is logged. |
-| Other hosts | Runtime + proxy | Runtime refuses foreign `next_page` hosts; the proxy forwards only to the confirmed host; the sandbox has no other route out. |
+| Vendor writes | Egress guard (MVP); proxy (production) | Only GET/HEAD leave the system; anything else is blocked and logged. |
+| Other hosts | Runtime + egress guard (MVP); proxy + sandbox (production) | Runtime refuses foreign `next_page` hosts; the proxy forwards only to the confirmed host; the sandbox has no other route out. |
 | Tokens | Token holder + proxy | Token stays in server memory (or an encrypted local file), is set on the proxy per job, and is never returned to the frontend or written to SQLite, events, traces, logs, recordings or prompts. Tests scan all of them. |
 | Customer data to models | Ingest shapes + adapter | Prompts carry only spec-derived field names, types and examples; the adapter refuses prompts containing auth headers; a canary scan checks recordings never leak into prompts. |
-| Generated code | Sandbox | Non-root, read-only filesystem, CPU/memory/time limits, no runtime installs, cannot write to `harness/` or recordings. |
+| Generated code | Import allowlist (MVP); sandbox (production) | Non-root, read-only filesystem, CPU/memory/time limits, no runtime installs, cannot write to `harness/` or recordings. |
 | Test integrity | Harness | Assertions and the fault suite run outside the sandbox; the proxy log is the source of truth for provenance, pagination and counts. |
 | Approvals | Approvals store | Bound to `sha256(config + code)`; any change requires re-approval. |
 
@@ -210,7 +219,8 @@ and its output is a config that is verified before anything runs.
 
 - **SQLite** (`app/store.py`): jobs and their states, step log, approvals (hash, expected count,
   acknowledgment text), connector versions, recording index.
-- **Recordings**: redacted request/response pairs on disk, written by the proxy, read by the harness.
+- **Recordings**: redacted request/response pairs on disk (emails, names and IDs aliased), written by
+  the egress guard in record mode, read by the harness.
 - **Published dataset**: `User` and `UsageMetric` records (see `schema.py`) plus `RunMetadata`
   (`token_role`, `coverage`, `entity_results`, `connector_version`). Every record carries `Provenance`.
 - **Calendly specifics**: members and pending invitations are separate entities, never merged; usage
@@ -242,13 +252,14 @@ and its output is a config that is verified before anything runs.
 | Unit | pytest + `httpx.MockTransport` | Runtime behaviour table (section 5), schema rules, verifiers. |
 | Contract | pytest | API routes and models match `docs/api.md`; required doc sections exist. |
 | Replay | harness | Provenance, pagination completeness, counts, entity results on recorded runs. |
-| Fault suite | harness + proxy (Docker) | Each row of section 5 under injected faults. |
-| Red team | Docker | POST and other-host requests are blocked and logged; sandbox is non-root and read-only. |
+| Fault suite | harness (`FaultTransport` over replay) | Each row of section 5 under injected faults. |
+| Red team | pytest (`tests/redteam`) | Writes, other hosts, off-host redirects and lookalikes are blocked and logged; the token never leaks; forbidden imports are rejected. Sandbox checks are production. |
 | Frontend | Vitest + RTL, Playwright | Components on fixtures, keyboard flow, designed states, visual baselines (maxDiffPixelRatio 0.01, masked dynamic regions). |
 | Evals | `evals/run_evals.py` | Golden set (Calendly + made-up API): accuracy, pass rates, cost, time; live and replayed results reported separately. |
 
 ## 12. Deployment (MVP)
 
+MVP: no proxy or sandbox containers; the egress guard runs in process. Production design:
 `docker compose up` builds and starts three services: `app` (FastAPI serving the built React app on
 port 8000), `proxy` (mitmproxy addon) and `sandbox` (started per test run). The sandbox and proxy share
 an internal network; only the proxy can reach the internet.

@@ -18,7 +18,7 @@ dev = ["pytest>=8", "ruff>=0.5"]
 
 [tool.setuptools]
 py-modules = ["schema"]
-packages = ["model", "model.providers", "builder", "app", "ce_runtime"]
+packages = ["model", "model.providers", "builder", "app", "ce_runtime", "harness"]
 
 [tool.setuptools.package-data]
 builder = ["profile_schema.json", "prompts/*.md"]

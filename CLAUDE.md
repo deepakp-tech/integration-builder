@@ -35,9 +35,11 @@ Python that imports `ce_runtime`. Reference app: Calendly. Source of truth: the 
   status codes appear only in Job detail or behind the "Show technical details" toggle.
 
 ## Hard rules (never break)
-1. Never send anything but GET/HEAD to a vendor API. The proxy enforces it; don't bypass it.
-2. Tokens stay server-side: held in memory (or an encrypted local file), passed to the proxy per job,
-   never returned to the frontend or written to code, fixtures, SQLite, logs, events, traces or prompts.
+1. Never send anything but GET/HEAD to a vendor API. MVP: an in-process egress guard enforces GET/HEAD
+   and the confirmed host; production adds network-level isolation (proxy and sandbox). Don't bypass it.
+2. Tokens stay server-side: held in memory only and passed to the egress guard per job (no proxy in
+   the MVP); never returned to the frontend or written to code, fixtures, SQLite, logs, events,
+   traces or prompts.
 3. Never send real customer records to a model. Prompts get redacted shapes only.
 4. Never weaken, skip or delete a test or assertion. Visual baselines change only when the project
    owner updates them, with a commit message stating why.

@@ -1,0 +1,13 @@
+{
+  "note": "SHA-256 of real Calendly IDs seen in live record runs; never the IDs.",
+  "sha256": [
+    "1bee1565e67de88a9096b7793b7aab7c4e142a3dc30fd90100769078ae1ba365",
+    "3611d42f2f6475d4f5fbe419b5bb80841a0d8b9a240c99b32ce01d7fdee51e97",
+    "585c59c3ba4ca3add802c4e881d52befddb8790d1af984bc6c3d6493601e7552",
+    "5e323be953aad8a6ff8e43294de52917e6f4acf3277e78c5f2c8b737af7760d6",
+    "9adc78051c00852f9cf79e9de2eec28050cf329501e90fd8b1b41bbf4db1ce90",
+    "a0e6f25117e491c58ad7b51e71c50ceb9640ec9451590630ea7fdfbf22d3ec48",
+    "a58699e7ef301ce3fad119be2909f98e1651a8e4aef9f14d6ad939b4808e4bdf",
+    "a88637f73da0c330e0b5bea63d79fcc4884b16a800f508ceadd58ff3fa0d1a3a"
+  ]
+}
