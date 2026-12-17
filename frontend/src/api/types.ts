@@ -126,7 +126,15 @@ export interface Results {
   faults: Fault[];
 }
 
+export interface HoldReason {
+  check: string;
+  entity: string;
+  message: string;
+}
+
 export interface JobDetail {
+  /** Why a data check held the job; null otherwise. */
+  hold?: HoldReason[] | null;
   job: Job;
   steps: { seq: number; name: string; status: string; started_at: string; ended_at: string | null }[];
   requests: { at: string; allowed: boolean; tag: string; reason: string; technical: Technical }[];

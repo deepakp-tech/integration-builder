@@ -6,6 +6,7 @@ export const flow = {
   path: 'Connection path',
   middle: 'Safety layer',
   end: 'Your inventory',
+  stopped: 'Stopped, nothing published',
   step: (n: number, name: string) => `Step ${n} of 5: ${name}`,
 };
 

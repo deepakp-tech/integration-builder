@@ -9,14 +9,17 @@ interface Props {
   app: string;
   /** What is really known about the key; replaces the stage's default first caption. */
   keyNote?: string;
+  /** The job is paused or held: nothing is moving, so don't draw it as moving. */
+  stopped?: boolean;
 }
 
-export function FlowHeader({ stage, title, app, keyNote }: Props) {
+export function FlowHeader({ stage, title, app, keyNote, stopped }: Props) {
   const s = stages[stage];
+  const still = <T extends string>(state: T) => (stopped && state === 'live' ? 'warn' : state);
   const columns = [
     { head: app, note: keyNote ?? s.notes[0], align: 'text-left' },
     { head: flow.middle, note: s.notes[1], align: 'text-center' },
-    { head: flow.end, note: s.notes[2], align: 'text-right' },
+    { head: flow.end, note: stopped ? flow.stopped : s.notes[2], align: 'text-right' },
   ];
   return (
     <header className="flex flex-col gap-5">
@@ -28,7 +31,11 @@ export function FlowHeader({ stage, title, app, keyNote }: Props) {
         <p className="small num">{flow.step(s.num, s.name)}</p>
       </div>
       <div className="panel px-6 py-5">
-        <ConnectionLine nodes={s.nodes} wires={s.wires} large />
+        <ConnectionLine
+          nodes={[still(s.nodes[0]), still(s.nodes[1]), still(s.nodes[2])]}
+          wires={[still(s.wires[0]), still(s.wires[1])]}
+          large
+        />
         <ol aria-label={flow.path} className="mt-3 grid grid-cols-3 gap-4">
           {columns.map((c) => (
             <li key={c.head} className={c.align}>

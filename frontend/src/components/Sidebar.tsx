@@ -15,7 +15,7 @@ export function Sidebar({ jobs }: { jobs: Job[] }) {
     { to: '/', label: nav.overview, on: pathname === '/', count: attention },
     { to: '/people', label: nav.people, on: pathname.startsWith('/people') },
     { to: '/connect', label: nav.connect, on: pathname === '/connect' },
-    ...(job ? [{ to: jobPath(job), label: nav.current(job.app_name), on: onJob }] : []),
+    ...(job ? [{ to: jobPath(job), label: nav.current(job.app_name.replace(/^./, (c) => c.toUpperCase())), on: onJob }] : []),
   ];
   return (
     <nav aria-label={nav.label} className="flex w-sidebar flex-col gap-6 bg-night px-3.5 py-5 text-night-text">

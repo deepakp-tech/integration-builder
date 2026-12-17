@@ -21,6 +21,8 @@ export default {
     fontFamily: { sans: colour('sans'), mono: colour('mono') },
     extend: {
       width: { sidebar: '232px' },
+      maxWidth: { plan: '860px' },
+      flex: { main: '999 1 540px', side: '1 1 300px', half: '1 1 260px' },
       height: { hair: '3px' },
       borderWidth: { 3: '3px' },
       transitionDuration: { 1: colour('dur-1'), 2: colour('dur-2'), 3: colour('dur-3') },
