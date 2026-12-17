@@ -3,8 +3,6 @@
 import re
 from pathlib import Path
 
-from fastapi.routing import APIRoute
-
 from app.api import create_app
 
 DOC = (Path(__file__).resolve().parents[2] / "docs" / "api.md").read_text()
@@ -21,12 +19,12 @@ def documented() -> dict[tuple[str, str], str]:
 
 
 def implemented(orch) -> set[tuple[str, str]]:
+    """Read from the OpenAPI schema, which lists included routers' routes on every FastAPI."""
     routes = set()
-    for r in create_app(orch).routes:
-        if isinstance(r, APIRoute):
-            path = r.path.removeprefix("/api").replace("{job_id}", "{id}")
-            for method in r.methods:
-                routes.add((method, path))
+    for path, operations in create_app(orch).openapi()["paths"].items():
+        path = path.removeprefix("/api").replace("{job_id}", "{id}")
+        routes |= {(method.upper(), path) for method in operations}
+    assert routes, "no routes found: the checks below would pass without looking at anything"
     return routes
 
 
