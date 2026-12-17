@@ -50,7 +50,7 @@ beforeEach(() => {
 });
 
 describe('sample banner', () => {
-  it.each(['/', '/people', '/people/arjun', '/people/nobody', '/?app=slack'])('is on %s and cannot be closed', async (path) => {
+  it.each(['/', '/savings', '/renewals', '/people', '/people/arjun', '/people/nobody', '/?app=slack'])('is on %s and cannot be closed', async (path) => {
     serve(noJobs);
     open(path);
     const banner = screen.getByRole('note', { name: 'Sample data' });
@@ -80,7 +80,6 @@ describe('Calendly', () => {
     await screen.findAllByText('Connect to see live data');
     expect(calendlyRow()).toHaveTextContent('Connect to see live data');
     expect(calendlyRow().textContent).not.toMatch(/\d/);
-    expect(document.querySelector('li[data-app="calendly"]')!.textContent).not.toMatch(/\d/);
     await userEvent.click(within(calendlyRow()).getByRole('button', { name: 'Calendly' }));
     expect(screen.getByRole('dialog', { name: 'Calendly' }).textContent).not.toMatch(/\d/);
   });
@@ -98,7 +97,12 @@ describe('Calendly', () => {
     expect(await screen.findByText('7777')).toBeInTheDocument();
     expect(calendlyRow()).toHaveTextContent('7000');
     expect(calendlyRow()).toHaveTextContent('estimated');
-    expect(screen.getByText(/777 members with no meetings in 30 days \(estimate\)/)).toBeInTheDocument();
+  });
+
+  it('shows the live Calendly savings line on /savings', async () => {
+    serve(ready);
+    open('/savings');
+    expect(await screen.findByText(/777 members with no meetings in 30 days \(estimate\)/)).toBeInTheDocument();
   });
 
   it('is never in sample data', () => {
@@ -133,9 +137,14 @@ describe('keyboard', () => {
     open('/connect');
     const user = userEvent.setup();
     await user.keyboard('{Control>}k{/Control}');
-    expect(screen.getByRole('combobox', { name: 'Search apps and people' })).toHaveFocus();
+    expect(screen.getByRole('combobox', { name: 'Search pages, apps and people' })).toHaveFocus();
     await user.keyboard('{Escape}');
     expect(screen.queryByRole('dialog')).toBeNull();
+    await user.keyboard('{Meta>}k{/Meta}');
+    await user.keyboard('savings');
+    expect(screen.getByRole('option', { name: /Savings/ })).toHaveAttribute('aria-selected', 'true');
+    await user.keyboard('{Enter}');
+    expect(screen.getByRole('heading', { level: 1, name: 'Savings' })).toBeInTheDocument();
     await user.keyboard('{Meta>}k{/Meta}');
     await user.keyboard('arjun rao');
     expect(screen.getByRole('option', { name: /Arjun Rao/ })).toHaveAttribute('aria-selected', 'true');
@@ -145,6 +154,15 @@ describe('keyboard', () => {
 });
 
 describe('overview', () => {
+  it('renders Dashboard heading with KPI strip, charts, summary links, and app table', () => {
+    serve(noJobs);
+    open('/');
+    expect(screen.getByRole('heading', { level: 1, name: 'Dashboard' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /View savings/ })).toHaveAttribute('href', '/savings');
+    expect(screen.getByRole('link', { name: /View renewals/ })).toHaveAttribute('href', '/renewals');
+    expect(screen.getByRole('link', { name: /View integrations/ })).toHaveAttribute('href', '/integrations');
+  });
+
   it('searches instantly and offers a way out of an empty result', async () => {
     serve(noJobs);
     open('/');
@@ -163,15 +181,23 @@ describe('overview', () => {
     expect(document.querySelector('tr[data-app="asana"]')).toBeNull();
   });
 
-  it('lists exactly the people behind a savings row', async () => {
+  it('lists exactly the people behind a savings row on /savings', async () => {
     serve(noJobs);
-    open('/');
+    open('/savings');
     const figma = APPS.find((a) => a.id === 'figma')!;
     expect(unusedPeople(figma)).toHaveLength(unusedSeats(figma));
     await userEvent.click(screen.getByRole('button', { name: /Show all/ }));
     await userEvent.click(screen.getByRole('button', { name: 'Review Figma' }));
     const dialog = screen.getByRole('dialog', { name: 'Figma: unused for 30+ days' });
     expect(within(dialog).getAllByRole('listitem')).toHaveLength(unusedSeats(figma));
+  });
+
+  it('shows the renewals timeline and upcoming renewals table on /renewals', async () => {
+    serve(noJobs);
+    open('/renewals');
+    expect(screen.getByRole('heading', { level: 1, name: 'Renewals' })).toBeInTheDocument();
+    expect(screen.getByRole('list', { name: 'Timeline of renewals' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Upcoming renewals' })).toBeInTheDocument();
   });
 
   it('shows the tour once, survives blocked storage, and can be skipped', async () => {
@@ -249,10 +275,42 @@ describe('toasts', () => {
   });
 });
 
-it('the connect flow never imports sample data', () => {
-  const screens = ['Connect', 'Plan', 'Progress', 'Results', 'Detail'].map((n) => `src/screens/${n}.tsx`);
+it('the connect flow and Integrations page never import sample data', () => {
+  const screens = ['Connect', 'Plan', 'Progress', 'Results', 'Detail', 'Integrations'].map((n) => `src/screens/${n}.tsx`);
   const shared = ['src/screens/shared.tsx', 'src/screens/results-logic.ts', ...readdirSync('src/api').map((f) => `src/api/${f}`)];
   for (const file of [...screens, ...shared]) {
     expect(readFileSync(file, 'utf8'), file).not.toMatch(/from '[^']*sample\//);
   }
+});
+
+describe('integrations', () => {
+  it('shows real jobs only, never sample data or sample banner', async () => {
+    serve({
+      'GET /jobs': {
+        jobs: [
+          job({ id: 'job_1', app_name: 'calendly', state: 'READY' }),
+          job({ id: 'job_2', app_name: 'slack', state: 'AWAITING_PLAN_APPROVAL' }),
+        ],
+      },
+      'GET /jobs/job_1/detail': { source: 'engineer-corrected', steps: [], requests: [] },
+      'GET /jobs/job_2/detail': { source: null, steps: [], requests: [] },
+    });
+    open('/integrations');
+    expect(screen.queryByRole('note', { name: 'Sample data' })).toBeNull();
+    expect(await screen.findByText('Engineer-corrected')).toBeInTheDocument();
+    expect(screen.getByText('AI-generated')).toBeInTheDocument();
+    expect(screen.getByText('Live')).toBeInTheDocument();
+    expect(screen.getByText('Waiting for plan approval')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'View results' })).toHaveAttribute('href', '/jobs/job_1/results');
+    expect(screen.getAllByRole('link', { name: 'Technical details' })[0]).toHaveAttribute('href', '/jobs/job_1/detail');
+    expect(screen.queryByText('Sample')).toBeNull();
+  });
+
+  it('shows an empty state with no sample apps when there are no jobs', async () => {
+    serve(noJobs);
+    open('/integrations');
+    expect(await screen.findByText('No integrations yet')).toBeInTheDocument();
+    expect(screen.queryByRole('note', { name: 'Sample data' })).toBeNull();
+    expect(screen.queryByText('Slack')).toBeNull();
+  });
 });

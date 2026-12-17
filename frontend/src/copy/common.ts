@@ -6,8 +6,11 @@ export const errors = {
 export const nav = {
   product: 'SaaS Manager',
   label: 'Main',
-  overview: 'Overview',
+  dashboard: 'Dashboard',
+  savings: 'Savings',
+  renewals: 'Renewals',
   people: 'People',
+  integrations: 'Integrations',
   connect: 'Connect an app',
   current: (app: string) => `${app} setup`,
   attention: (n: number) => `${n} need${n === 1 ? 's' : ''} attention`,
@@ -16,5 +19,5 @@ export const nav = {
 export const placeholder = {
   title: "This screen isn't built yet",
   notFoundTitle: "We couldn't find that page",
-  back: 'Go to Overview',
+  back: 'Go to Dashboard',
 };

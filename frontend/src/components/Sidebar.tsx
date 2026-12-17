@@ -1,3 +1,4 @@
+import { motion, useReducedMotion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
 
 import type { Job } from '../api/types';
@@ -16,12 +17,16 @@ interface Props {
 
 export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
   const { pathname } = useLocation();
+  const still = useReducedMotion();
   const job = jobs[0];
   const attention = attentionCount(jobs) + extraAttention;
   const onJob = pathname.startsWith('/jobs/');
   const items = [
-    { to: '/', label: nav.overview, on: pathname === '/', count: attention },
+    { to: '/', label: nav.dashboard, on: pathname === '/', count: attention },
+    { to: '/savings', label: nav.savings, on: pathname === '/savings' },
+    { to: '/renewals', label: nav.renewals, on: pathname === '/renewals' },
     { to: '/people', label: nav.people, on: pathname.startsWith('/people') },
+    { to: '/integrations', label: nav.integrations, on: pathname === '/integrations' },
     { to: '/connect', label: nav.connect, on: pathname === '/connect' },
     ...(job ? [{ to: jobPath(job), label: nav.current(job.app_name.replace(/^./, (c) => c.toUpperCase())), on: onJob }] : []),
   ];
@@ -37,7 +42,7 @@ export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
         {nav.product}
       </Link>
       {onSearch && (
-        <button type="button" onClick={onSearch} className="sidebar-link flex h-9 items-center justify-between rounded-md bg-night-2 px-2.5 text-sm text-night-text hover:text-paper">
+        <button type="button" onClick={onSearch} className="sidebar-link flex h-9 items-center justify-between rounded-md bg-night-2 px-2.5 text-sm text-night-text transition-colors hover:text-paper">
           {palette.open} <span className="mono">{palette.shortcut}</span>
         </button>
       )}
@@ -47,11 +52,20 @@ export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
             <Link
               to={it.to}
               aria-current={it.on ? 'page' : undefined}
-              className={`sidebar-link flex h-10 items-center gap-3 rounded-md px-2.5 text-sm no-underline hover:text-paper ${
+              className={`sidebar-link relative flex h-10 items-center gap-3 rounded-md px-2.5 text-sm no-underline transition-colors hover:text-paper ${
                 it.on ? 'bg-night-2 font-semibold text-paper' : 'font-medium text-night-text'
               }`}
             >
-              <span aria-hidden="true" className={`h-0.5 w-4 rounded-full ${it.on ? 'bg-harbor-soft' : ''}`} />
+              {it.on ? (
+                <motion.span
+                  aria-hidden="true"
+                  layoutId={still ? undefined : 'sidebar-indicator'}
+                  transition={{ duration: 0.2, ease: [0.2, 0.7, 0.2, 1] }}
+                  className="h-0.5 w-4 rounded-full bg-harbor-soft"
+                />
+              ) : (
+                <span aria-hidden="true" className="h-0.5 w-4 rounded-full" />
+              )}
               {it.label}
               {!!it.count && (
                 <span className="num ml-auto inline-flex h-5 min-w-5 items-center justify-center rounded-full bg-ochre px-1.5 text-xs font-bold text-paper">

@@ -1,9 +1,23 @@
 export const sampleBanner = 'Sample data: shows how CloudEagle presents usage once apps are connected.';
 
 export const overview = {
-  title: 'Your SaaS applications',
+  title: 'Dashboard',
   lede: (found: number, sending: number) =>
     `${found} apps found in finance and sign-in records. ${sending} send people and usage data automatically.`,
+  summary: {
+    label: 'Explore sections',
+    savingsTitle: 'Savings',
+    savingsBody: (seats: number, monthly: string) => `${seats} unused seats (~${monthly}/month)`,
+    savingsLink: 'View savings',
+    renewalsTitle: 'Renewals',
+    renewalsBody: (count: number, soonest: string) =>
+      count > 0 ? `${count} renewing in 90 days · next: ${soonest}` : 'No renewals in 90 days',
+    renewalsLink: 'View renewals',
+    integrationsTitle: 'Integrations',
+    integrationsBody: (live: number, total: number) =>
+      total === 0 ? 'No connections built yet' : `${live} live of ${total} ${total === 1 ? 'connection' : 'connections'}`,
+    integrationsLink: 'View integrations',
+  },
   lookUp: 'Look up a person',
   connect: 'Connect an app',
   attention: 'Needs your attention',
@@ -144,12 +158,74 @@ export const palette = {
   open: 'Search',
   shortcut: '⌘K',
   label: 'Command palette',
-  input: 'Search apps and people',
+  input: 'Search pages, apps and people',
+  page: 'Page',
   apps: 'App',
   people: 'Person',
   action: 'Action',
+  dashboard: 'Dashboard',
+  savings: 'Savings',
+  renewals: 'Renewals',
+  integrations: 'Integrations',
   connect: 'Connect an app',
   none: 'Nothing matches',
+};
+
+export const savingsPage = {
+  title: 'Savings',
+  lede: 'Unused licences and potential monthly savings across your apps.',
+};
+
+export const renewalsPage = {
+  title: 'Renewals',
+  lede: 'Upcoming contract renewals in the next 90 days, paired with current seat use.',
+  tableTitle: 'Upcoming renewals',
+  columns: {
+    app: 'Application',
+    date: 'Renewal date',
+    days: 'Time left',
+    usage: 'Active / seats',
+    health: 'Usage level',
+    action: 'Action',
+  },
+  review: 'Review',
+};
+
+export const integrationsPage = {
+  title: 'Integrations',
+  lede: 'Connections built and tested against your live apps.',
+  connect: 'Connect an app',
+  loading: 'Loading integrations',
+  emptyTitle: 'No integrations yet',
+  emptyBody: 'Connect an app to start reading live people and usage data.',
+  columns: {
+    app: 'Application',
+    status: 'Status',
+    source: 'Source',
+    lastRun: 'Last run',
+    actions: 'Links',
+  },
+  sourceAi: 'AI-generated',
+  sourceEngineer: 'Engineer-corrected',
+  resultsLink: 'View results',
+  continueLink: 'Open setup',
+  technicalLink: 'Technical details',
+  status: {
+    NEW: 'Starting',
+    INGESTING: 'Reading documentation',
+    NEEDS_SPEC: 'Needs documentation',
+    PROFILING: 'Building plan',
+    VERIFYING: 'Checking plan',
+    AWAITING_PLAN_APPROVAL: 'Waiting for plan approval',
+    TESTING: 'Testing safely',
+    AWAITING_RESULTS_APPROVAL: 'Waiting for results approval',
+    READY: 'Live',
+    FAILED: 'Needs attention',
+    PAUSED_AUTH: 'Paused for access key',
+    PAUSED_PERMISSION: 'Paused for permission',
+    HELD_FOR_REVIEW: 'Held for an engineer',
+    NEEDS_REVIEW: 'Needs engineer review',
+  } as Record<string, string>,
 };
 
 export const tour = {

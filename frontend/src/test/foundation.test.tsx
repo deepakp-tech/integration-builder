@@ -73,7 +73,7 @@ describe('components', () => {
       </MemoryRouter>,
     );
     expect(screen.getByRole('link', { name: 'Calendly setup' })).toHaveAttribute('href', '/jobs/job_2/plan');
-    expect(screen.getByRole('link', { name: /Overview/ })).toHaveTextContent('1 needs attention');
+    expect(screen.getByRole('link', { name: /Dashboard/ })).toHaveTextContent('1 needs attention');
   });
 });
 

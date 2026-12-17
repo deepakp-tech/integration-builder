@@ -44,4 +44,10 @@ describe('admin-facing copy', () => {
   it('would catch them: the excluded Job detail block has some', () => {
     expect(strings('screens.ts', read('screens.ts'), new Set()).filter(forbidden)).not.toEqual([]);
   });
+
+  it('uses Dashboard instead of Overview in navigation and dashboard copy', () => {
+    const navAndDash = [...strings('common.ts', read('common.ts'), TECHNICAL), ...strings('dashboard.ts', read('dashboard.ts'), TECHNICAL)];
+    expect(navAndDash.filter((s) => /\bOverview\b/i.test(s))).toEqual([]);
+    expect(navAndDash).toContain('Dashboard');
+  });
 });

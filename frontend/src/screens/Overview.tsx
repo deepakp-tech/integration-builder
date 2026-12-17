@@ -1,3 +1,5 @@
+import { motion, useReducedMotion } from 'framer-motion';
+import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
@@ -10,13 +12,12 @@ import { Tour } from '../components/Tour';
 import { overview as copy } from '../copy/dashboard';
 import { useCalendly, type Calendly } from '../dashboard/live';
 import { Dashboard } from '../dashboard/SampleBanner';
-import { APPS, WEEKLY_ACTIVE, WEEKS, WITH_ACCESS, type Group } from '../sample/portfolio';
+import { APPS, unusedSeats, WEEKLY_ACTIVE, WEEKS, WITH_ACCESS, type Group } from '../sample/portfolio';
 import { AppsTable } from './overview/Apps';
 import { AppDrawer } from './overview/Drawer';
 import { Kpis } from './overview/Kpis';
-import { Renewals } from './overview/Renewals';
+import { upcomingRenewals } from './overview/Renewals';
 import { rowsFor } from './overview/rows';
-import { Savings } from './overview/Savings';
 
 function attentionItems(calendly: Calendly) {
   const sample = APPS.filter((a) => a.group === 'attention').map((a) => ({
@@ -37,6 +38,7 @@ const COLOUR = { healthy: 'moss', attention: 'ochre', setup: 'ink', engineer: 'h
 
 export default function Overview() {
   const calendly = useCalendly();
+  const still = useReducedMotion();
   const [params, setParams] = useSearchParams();
   const [tab, setTab] = useState<Group | 'all'>('all');
   const open = params.get('app');
@@ -49,6 +51,37 @@ export default function Overview() {
   const first = WEEKLY_ACTIVE[0];
   const last = WEEKLY_ACTIVE[WEEKLY_ACTIVE.length - 1];
   const n = (v: number) => v.toLocaleString('en-US');
+
+  const unusedTotal = APPS.reduce((sum, a) => sum + unusedSeats(a), 0);
+  const monthlySavings = `$${APPS.reduce((sum, a) => sum + unusedSeats(a) * a.price, 0).toLocaleString('en-US')}`;
+  const soon = upcomingRenewals();
+  const soonest = soon[0] ? `${soon[0].name} (${copy.renewals.in(soon[0].renewsIn!)})` : '';
+  const jobs = calendly.status === 'live' || calendly.status === 'none' ? calendly.jobs : [];
+  const liveJobs = jobs.filter((j) => j.state === 'READY').length;
+  const summaryCards = [
+    {
+      to: '/savings',
+      title: copy.summary.savingsTitle,
+      body: copy.summary.savingsBody(unusedTotal, monthlySavings),
+      link: copy.summary.savingsLink,
+      badge: copy.live.sample,
+      tour: 'savings',
+    },
+    {
+      to: '/renewals',
+      title: copy.summary.renewalsTitle,
+      body: copy.summary.renewalsBody(soon.length, soonest),
+      link: copy.summary.renewalsLink,
+      badge: copy.live.sample,
+    },
+    {
+      to: '/integrations',
+      title: copy.summary.integrationsTitle,
+      body: copy.summary.integrationsBody(liveJobs, jobs.length),
+      link: copy.summary.integrationsLink,
+      badge: null,
+    },
+  ];
 
   return (
     <Dashboard>
@@ -117,9 +150,30 @@ export default function Overview() {
         </section>
       </div>
 
-      <Savings calendly={calendly} onReview={(id) => openApp(id, 'people')} />
+      <section aria-label={copy.summary.label} className="grid grid-cols-3 gap-4">
+        {summaryCards.map((card) => (
+          <motion.div
+            key={card.to}
+            data-tour={card.tour}
+            whileHover={still ? undefined : { y: -2 }}
+            transition={{ duration: 0.15, ease: [0.2, 0.7, 0.2, 1] }}
+            className="panel flex flex-col justify-between gap-3 px-5 py-4 transition-colors hover:border-ink-3"
+          >
+            <div>
+              <div className="flex items-center justify-between gap-2">
+                <h2 className="h2">{card.title}</h2>
+                {card.badge && <Badge tone="idle">{card.badge}</Badge>}
+              </div>
+              <p className="small num mt-1">{card.body}</p>
+            </div>
+            <Link to={card.to} className="inline-flex items-center gap-1.5 text-sm font-semibold">
+              {card.link} <ArrowRight size={14} aria-hidden="true" />
+            </Link>
+          </motion.div>
+        ))}
+      </section>
+
       <AppsTable rows={rows} tab={tab} onTab={setTab} onOpen={openApp} />
-      <Renewals onOpen={openApp} />
 
       {open && <AppDrawer id={open} mode={mode} calendly={calendly} onClose={() => setParams({})} />}
       {!open && <Tour />}
