@@ -3,8 +3,8 @@
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white)](app/api.py)
 [![React 19 + TS](https://img.shields.io/badge/React%2019-TypeScript%20%2B%20Vite-1F5F8B?logo=react&logoColor=white)](frontend/package.json)
-[![Backend Tests](https://img.shields.io/badge/pytest-526%20passing-2E7D4F)](tests/)
-[![Frontend Tests](https://img.shields.io/badge/vitest-59%20passing-2E7D4F)](frontend/src/test/)
+[![Backend Tests](https://img.shields.io/badge/pytest-537%20passing-2E7D4F)](tests/)
+[![Frontend Tests](https://img.shields.io/badge/vitest-65%20passing-2E7D4F)](frontend/src/test/)
 [![Read-Only Guard](https://img.shields.io/badge/Egress-GET%20%2F%20HEAD%20Only-1A2230)](ce_runtime/egress.py)
 [![Deploy on Render](https://img.shields.io/badge/Deploy-Render%20Docker-46E3B7?logo=render&logoColor=1A2230)](render.yaml)
 
@@ -235,6 +235,7 @@ Edit `.env` (keep values **unquoted** if deploying or passing to Docker):
 - `GEMINI_API_KEY=<your Google AI Studio key>`
 - `DATABASE_URL=sqlite:///./data/builder.db`
 - `NORTHWIND_PASSWORD` and `ALDER_PASSWORD` (12+ characters each): sign-in for the two demo customers, `priya@northwind.example` and `tom@alderhealth.example`. An account without a password stays closed.
+- `DEMO_ACCESS=true` (optional, off by default): replaces the sign-in form with one button per demo customer, no password needed. Anyone who can open the site can then use it, so set it only for a public demo.
 
 ### 3. Run the application
 
@@ -259,11 +260,11 @@ Open **`http://localhost:8000`** (`http://localhost:8000/connect` for the build 
 Every security invariant, contract, and UI rule is verified by automated tests:
 
 ```sh
-# Backend lint, formatting & unit/integration/red-team tests (526 passed)
+# Backend lint, formatting & unit/integration/red-team tests (537 passed)
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 .venv/bin/pytest -m "not live and not docker"
 
-# Frontend lint, typecheck, unit/copy/route tests (59 passed) & production build
+# Frontend lint, typecheck, unit/copy/route tests (65 passed) & production build
 (cd frontend && npm run lint && npm test && npm run build)
 ```
 
@@ -285,7 +286,8 @@ This repository includes a multi-stage [`Dockerfile`](Dockerfile) (Node 24 front
 2. In Render, choose **New + → Blueprint**, connect the repo, and set your unquoted secret env vars:
    - `GEMINI_API_KEY` (required for live AI extraction)
    - `GROQ_API_KEY` (optional fallback)
-   - `NORTHWIND_PASSWORD`, `ALDER_PASSWORD` (sign-in; without them nobody can sign in)
+   - `NORTHWIND_PASSWORD`, `ALDER_PASSWORD` (password sign-in; optional while demo access is on)
+   - `DEMO_ACCESS` is already set to `"true"` in [`render.yaml`](render.yaml), so visitors can sign in with one click and start builds that use your model key. Remove it to require passwords.
 3. Deploy and share `https://<your-service>.onrender.com`. Render health-checks `/api/health`, serves the React SPA at `/`, and serves `/api/*` from the same single-worker process.
 
 > **Persistence & scaling note:** `TokenStore` holds keys in process memory and `app/store.py` uses local SQLite. Keep a single worker (`--workers 1`), and attach a Render Persistent Disk at `/app/data` if you upgrade beyond the free tier and want job history persisted across redeploys.

@@ -48,6 +48,8 @@ const job = (id: string) => `/jobs/${encodeURIComponent(id)}`;
 export const api = {
   session: () => request<Account>('GET', '/session'),
   signIn: (email: string, password: string) => request<Account>('POST', '/session', { email, password }),
+  sessionOptions: () => request<{ demo_access: boolean }>('GET', '/session/options'),
+  demoSignIn: (customer: string) => request<Account>('POST', '/session/demo', { customer }),
   signOut: () => request<unknown>('POST', '/session/end', {}),
   createJob: (app_name: string, docs_url: string | null = null) =>
     request<Job>('POST', '/jobs', { app_name, docs_url }),

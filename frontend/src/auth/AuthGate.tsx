@@ -5,6 +5,7 @@ import type { Account } from '../api/types';
 import { errors } from '../copy/common';
 import { setWorkspace } from '../sample/workspace';
 import { AccountContext } from './account';
+import { useDemo } from './demo';
 import { SignIn } from './SignIn';
 
 type State = { status: 'checking' } | { status: 'out'; notice: string | null } | { status: 'in'; account: Account };
@@ -13,6 +14,7 @@ type State = { status: 'checking' } | { status: 'out'; notice: string | null } |
  *  just decides which screen to draw. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: 'checking' });
+  const demo = useDemo();
   const enter = useCallback((account: Account) => {
     setWorkspace(account.tenant_id);
     setState({ status: 'in', account });
@@ -30,6 +32,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // A session that ends mid-use: load afresh, so nothing of the last customer stays in memory.
   useEffect(() => onSignedOut(() => window.location.reload()), []);
   if (state.status === 'checking') return null;
-  if (state.status === 'out') return <SignIn notice={state.notice} onSignedIn={enter} />;
+  if (state.status === 'out' && demo === null) return null;
+  if (state.status === 'out') return <SignIn demo={demo === true} notice={state.notice} onSignedIn={enter} />;
   return <AccountContext.Provider value={state.account}>{children}</AccountContext.Provider>;
 }

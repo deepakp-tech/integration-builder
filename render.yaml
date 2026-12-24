@@ -21,6 +21,8 @@ services:
         sync: false
       - key: ALDER_PASSWORD
         sync: false
+      - key: DEMO_ACCESS
+        value: "true"
       - key: DATA_DIR
         value: ./data
       - key: DATABASE_URL

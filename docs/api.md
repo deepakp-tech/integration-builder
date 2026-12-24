@@ -72,6 +72,17 @@ an `HttpOnly` session cookie:
 
 `401` `wrong_details`; `429` `too_many_attempts` after 10 wrong tries in 5 minutes.
 
+### `GET /session/options`
+
+Public. Says only whether demo access is on. Response `200`: `{ "demo_access": true }`.
+
+### `POST /session/demo`
+
+Sign in without a password, when the server runs with `DEMO_ACCESS=true` (off by default). Request:
+`{ "customer": "northwind" }` or `{ "customer": "alder-health" }`. The response, cookie and expiry
+are those of `POST /session`, and the session sees only that customer's jobs. `404` `not_found` when
+demo access is off or the customer is unknown.
+
 ### `GET /session`
 
 The signed-in account, as above, or `401` `signed_out`.

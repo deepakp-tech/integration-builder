@@ -45,6 +45,10 @@ class SignIn(BaseModel):
     password: str = Field(max_length=200)
 
 
+class DemoSignIn(BaseModel):
+    customer: str
+
+
 class TokenIn(BaseModel):
     token: str
 
@@ -117,7 +121,20 @@ def create_app(orch: Orchestrator, ui_dir: Path | None = None, auth: Auth | None
             return _error(429, "too_many_attempts", "Too many attempts. Try again in 5 minutes.")
         if found is None:
             return _error(401, "wrong_details", "That email and password don't match.")
-        value, account = found
+        return _start_session(request, *found)
+
+    @public.get("/session/options")
+    def session_options() -> dict[str, bool]:
+        return {"demo_access": auth is not None and auth.demo}
+
+    @public.post("/session/demo")
+    def demo_sign_in(body: DemoSignIn, request: Request) -> Response:
+        found = auth.demo_sign_in(body.customer) if auth else None
+        if found is None:
+            raise NotFound("That demo isn't available.")
+        return _start_session(request, *found)
+
+    def _start_session(request: Request, value: str, account: Account) -> Response:
         https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
         response = JSONResponse(account.public())
         response.set_cookie(

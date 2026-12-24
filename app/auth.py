@@ -4,6 +4,9 @@ Each account belongs to one customer (``tenant_id``). Passwords come from the en
 account whose password is missing or too short can't sign in, so nothing is open by default.
 Sessions live in process memory, like vendor tokens: a restart signs everyone out. Production
 replaces this with the customer's own single sign-on.
+
+``DEMO_ACCESS=true`` lets anyone start a session as either invented customer without a password. It
+is off by default and changes nothing about what a session may see.
 """
 
 import hashlib
@@ -63,8 +66,12 @@ def _digest(value: str) -> bytes:
 
 class Auth:
     def __init__(
-        self, accounts: list[tuple[Account, str]], clock: Callable[[], float] = time.monotonic
+        self,
+        accounts: list[tuple[Account, str]],
+        clock: Callable[[], float] = time.monotonic,
+        demo: bool = False,
     ) -> None:
+        self.demo = demo
         self._accounts = {a.email: (a, _digest(password)) for a, password in accounts}
         self._sessions: dict[bytes, tuple[Account, float]] = {}
         self._failures: dict[str, list[float]] = {}
@@ -85,7 +92,7 @@ class Auth:
                     MIN_PASSWORD,
                     account.email,
                 )
-        return cls(ready)
+        return cls(ready, demo=os.environ.get("DEMO_ACCESS") == "true")
 
     def sign_in(self, email: str, password: str) -> tuple[str, Account] | None:
         """A new session id and its account, or None when the details are wrong."""
@@ -100,10 +107,22 @@ class Auth:
                     self._failures[email] = [*recent, now]
                 return None
             self._failures.pop(email, None)
-            self._sessions = {k: v for k, v in self._sessions.items() if v[1] > now}
-            session = secrets.token_urlsafe(32)
-            self._sessions[_digest(session)] = (account, now + SESSION_SECONDS)
-        return session, account
+            return self._start(account, now), account
+
+    def demo_sign_in(self, customer: str) -> tuple[str, Account] | None:
+        """A normal session without a password; None when demo access is off or no such customer."""
+        account = next((a for a in ACCOUNTS.values() if a.tenant_id == customer), None)
+        if not self.demo or account is None:
+            return None
+        with self._lock:
+            return self._start(account, self._clock()), account
+
+    def _start(self, account: Account, now: float) -> str:
+        """Store a new session and return its id. The caller holds the lock."""
+        self._sessions = {k: v for k, v in self._sessions.items() if v[1] > now}
+        session = secrets.token_urlsafe(32)
+        self._sessions[_digest(session)] = (account, now + SESSION_SECONDS)
+        return session
 
     def account(self, session: str | None) -> Account | None:
         if not session:

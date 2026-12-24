@@ -5,6 +5,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { api, ApiError } from '../api/client';
 import { useJob } from '../api/hooks';
 import type { ConnectionTest, Job, JobState } from '../api/types';
+import { useDemo } from '../auth/demo';
 import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
 import { Button, buttonClass } from '../components/Button';
@@ -12,6 +13,7 @@ import { ConnectionLine } from '../components/ConnectionLine';
 import { Field } from '../components/Field';
 import { FlowHeader } from '../components/FlowHeader';
 import { useToast } from '../components/Toasts';
+import { demoKeyNote } from '../copy/auth';
 import { errors } from '../copy/common';
 import { toast } from '../copy/dashboard';
 import { connect as copy } from '../copy/screens';
@@ -77,6 +79,7 @@ function KeySteps({ job, onTested }: { job: Job; onTested: () => void }) {
   const [result, setResult] = useState<ConnectionTest | null>(null);
   const [accepted, setAccepted] = useState(false);
   const notify = useToast();
+  const demo = useDemo();
 
   const reset = () => {
     setToken('');
@@ -139,6 +142,7 @@ function KeySteps({ job, onTested }: { job: Job; onTested: () => void }) {
           void test();
         }}
       >
+        {demo && <p className="mb-3 text-sm font-semibold text-ink-2">{demoKeyNote}</p>}
         <div className="flex flex-wrap items-end gap-2.5">
           <div className="flex-side">
             <Field

@@ -10,16 +10,30 @@ import { signIn as copy } from '../copy/auth';
 import { errors, nav } from '../copy/common';
 
 interface Props {
+  /** Offer the demo customers instead of the password form. */
+  demo: boolean;
   notice: string | null;
   onSignedIn: (account: Account) => void;
 }
 
-export function SignIn({ notice, onSignedIn }: Props) {
+export function SignIn({ demo, notice, onSignedIn }: Props) {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const enterDemo = async (customer: string) => {
+    if (busy) return;
+    setError(null);
+    setBusy(true);
+    try {
+      onSignedIn(await api.demoSignIn(customer));
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : errors.unknown);
+      setBusy(false);
+    }
+  };
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();
@@ -36,6 +50,16 @@ export function SignIn({ notice, onSignedIn }: Props) {
       setBusy(false);
     }
   };
+
+  const intro = (
+    <>
+      <div>
+        <h1 className="h1">{copy.title}</h1>
+        <p className="mt-2 text-ink-2">{copy.lede}</p>
+      </div>
+      {(error ?? notice) && <Banner tone="risk" title={error ?? notice ?? ''} />}
+    </>
+  );
 
   return (
     <div className="shell min-h-screen">
@@ -55,22 +79,30 @@ export function SignIn({ notice, onSignedIn }: Props) {
         <p className="text-sm">{copy.prototype}</p>
       </section>
       <main className="main flex items-center justify-center">
-        <form onSubmit={submit} noValidate className="signin-form flex flex-col gap-5">
-          <div>
-            <h1 className="h1">{copy.title}</h1>
-            <p className="mt-2 text-ink-2">{copy.lede}</p>
+        {demo ? (
+          <div className="signin-form flex flex-col gap-5">
+            {intro}
+            <div className="flex flex-col gap-3">
+              {copy.demoAccounts.map((a) => (
+                <Button key={a.customer} variant="secondary" disabled={busy} onClick={() => void enterDemo(a.customer)}>{a.label}</Button>
+              ))}
+            </div>
+            <p className="small">{copy.demoNote}</p>
           </div>
-          {(error ?? notice) && <Banner tone="risk" title={error ?? notice ?? ''} />}
-          <Field
-            label={copy.email} type="email" name="email" autoComplete="username" autoFocus value={email}
-            onChange={(e) => setEmail(e.target.value)} error={tried && !email.trim() ? copy.emptyEmail : null}
-          />
-          <Field
-            label={copy.password} type="password" name="password" autoComplete="current-password" value={password}
-            onChange={(e) => setPassword(e.target.value)} error={tried && !password ? copy.emptyPassword : null}
-          />
-          <Button type="submit" busy={busy}>{busy ? copy.busy : copy.submit}</Button>
-        </form>
+        ) : (
+          <form onSubmit={submit} noValidate className="signin-form flex flex-col gap-5">
+            {intro}
+            <Field
+              label={copy.email} type="email" name="email" autoComplete="username" autoFocus value={email}
+              onChange={(e) => setEmail(e.target.value)} error={tried && !email.trim() ? copy.emptyEmail : null}
+            />
+            <Field
+              label={copy.password} type="password" name="password" autoComplete="current-password" value={password}
+              onChange={(e) => setPassword(e.target.value)} error={tried && !password ? copy.emptyPassword : null}
+            />
+            <Button type="submit" busy={busy}>{busy ? copy.busy : copy.submit}</Button>
+          </form>
+        )}
       </main>
     </div>
   );

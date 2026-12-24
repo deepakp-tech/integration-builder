@@ -6,6 +6,7 @@ import { Link, useLocation } from 'react-router-dom';
 import { api } from '../api/client';
 import type { Job } from '../api/types';
 import { useAccount } from '../auth/account';
+import { useDemo } from '../auth/demo';
 import { account as accountCopy } from '../copy/auth';
 import { nav } from '../copy/common';
 import { palette } from '../copy/dashboard';
@@ -30,6 +31,7 @@ export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
   const { pathname } = useLocation();
   const still = useReducedMotion();
   const account = useAccount();
+  const demo = useDemo();
   const [open, setOpen] = useState(false);
   const job = jobs[0];
   const attention = attentionCount(jobs) + extraAttention;
@@ -98,7 +100,7 @@ export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
               <div>{account.tenant_name} · {account.title}</div>
             </div>
             <button type="button" onClick={signOut} className="sidebar-link self-start rounded-md py-1 text-sm font-semibold text-harbor-soft transition-colors hover:text-paper">
-              {accountCopy.signOut}
+              {demo ? accountCopy.switchCustomer : accountCopy.signOut}
             </button>
           </section>
         )}

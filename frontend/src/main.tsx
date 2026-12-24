@@ -13,6 +13,7 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
 import { AuthGate } from './auth/AuthGate';
+import { DemoAccess } from './auth/DemoAccess';
 
 // Loaded after sign-in: the sample data is sized for the signed-in customer as it loads.
 const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
@@ -20,11 +21,13 @@ const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <AuthGate>
-        <Suspense fallback={null}>
-          <App />
-        </Suspense>
-      </AuthGate>
+      <DemoAccess>
+        <AuthGate>
+          <Suspense fallback={null}>
+            <App />
+          </Suspense>
+        </AuthGate>
+      </DemoAccess>
     </BrowserRouter>
   </StrictMode>,
 );
