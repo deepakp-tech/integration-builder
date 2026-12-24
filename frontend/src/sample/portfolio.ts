@@ -83,6 +83,15 @@ export function licences(app: SampleApp) {
 
 export const unusedSeats = (app: SampleApp) => (app.people === null ? 0 : app.people - app.active!);
 
+/** Unused seats and what they cost a month, over all sample apps. The one place this is worked out:
+ *  the dashboard and the Savings page both show it. Calendly is not in `APPS`, so never counted. */
+export const savingsTotal = () => ({
+  seats: APPS.reduce((n, a) => n + unusedSeats(a), 0),
+  monthly: APPS.reduce((n, a) => n + unusedSeats(a) * a.price, 0),
+});
+/** Whole dollars, as every money figure here is shown. */
+export const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
+
 // --- people -----------------------------------------------------------------------------
 
 export interface Person {

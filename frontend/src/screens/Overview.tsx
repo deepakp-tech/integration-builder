@@ -13,7 +13,7 @@ import { Tour } from '../components/Tour';
 import { overview as copy } from '../copy/dashboard';
 import { useCalendly, type Calendly } from '../dashboard/live';
 import { Dashboard } from '../dashboard/SampleBanner';
-import { APPS, unusedSeats, WEEKLY_ACTIVE, WEEKS, WITH_ACCESS, type Group } from '../sample/portfolio';
+import { APPS, savingsTotal, usd, WEEKLY_ACTIVE, WEEKS, WITH_ACCESS, type Group } from '../sample/portfolio';
 import { AppsTable } from './overview/Apps';
 import { AppDrawer } from './overview/Drawer';
 import { Kpis } from './overview/Kpis';
@@ -53,8 +53,7 @@ export default function Overview() {
   const last = WEEKLY_ACTIVE[WEEKLY_ACTIVE.length - 1];
   const n = (v: number) => v.toLocaleString('en-US');
 
-  const unusedTotal = APPS.reduce((sum, a) => sum + unusedSeats(a), 0);
-  const monthlySavings = `$${APPS.reduce((sum, a) => sum + unusedSeats(a) * a.price, 0).toLocaleString('en-US')}`;
+  const savings = savingsTotal();
   const soon = upcomingRenewals();
   const soonest = soon[0] ? `${soon[0].name} (${copy.renewals.in(soon[0].renewsIn!)})` : '';
   const jobs = calendly.status === 'live' || calendly.status === 'none' ? calendly.jobs : [];
@@ -63,7 +62,7 @@ export default function Overview() {
     {
       to: '/savings',
       title: copy.summary.savingsTitle,
-      body: copy.summary.savingsBody(unusedTotal, monthlySavings),
+      body: copy.summary.savingsBody(savings.seats, usd(savings.monthly)),
       link: copy.summary.savingsLink,
       badge: copy.live.sample,
       tour: 'savings',

@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Badge } from '../../components/Badge';
 import { overview } from '../../copy/dashboard';
 import type { Calendly } from '../../dashboard/live';
-import { APPS, unusedSeats, WEEKLY_ACTIVE } from '../../sample/portfolio';
+import { APPS, savingsTotal, WEEKLY_ACTIVE } from '../../sample/portfolio';
 
 const DURATION = 700;
 
@@ -50,13 +50,14 @@ function Figure({ label, value, note, money, estimate, hero }: { label: string; 
 export function Kpis({ calendly }: { calendly: Calendly }) {
   const copy = overview.kpis;
   const live = calendly.status === 'live';
+  const savings = savingsTotal();
   const connected = APPS.filter((a) => a.people !== null).length + (live ? 1 : 0);
   return (
     <section data-tour="kpis" aria-label={copy.label} className="panel kpis">
-      <Figure label={copy.savings} value={APPS.reduce((n, a) => n + unusedSeats(a) * a.price, 0)} note={copy.savingsNote} money estimate hero />
+      <Figure label={copy.savings} value={savings.monthly} note={copy.savingsNote} money estimate hero />
       <Figure label={copy.connected} value={connected} note={copy.connectedNote(live)} />
       <Figure label={copy.active} value={WEEKLY_ACTIVE[WEEKLY_ACTIVE.length - 1]} note={copy.activeNote} />
-      <Figure label={copy.unused} value={APPS.reduce((n, a) => n + unusedSeats(a), 0)} note={copy.unusedNote} />
+      <Figure label={copy.unused} value={savings.seats} note={copy.unusedNote} />
     </section>
   );
 }

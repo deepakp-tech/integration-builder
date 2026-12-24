@@ -182,6 +182,15 @@ export const palette = {
 export const savingsPage = {
   title: 'Savings',
   lede: 'Unused licences and potential monthly savings across your apps.',
+  total: {
+    label: 'Potential savings',
+    monthly: 'Potential monthly savings',
+    note: 'An estimate at sample prices. Calendly not included.',
+    yearly: 'Potential yearly savings',
+    yearlyNote: 'The monthly figure times 12.',
+    seats: 'Unused licences',
+    seatsNote: 'Not used in 30+ days.',
+  },
 };
 
 export const renewalsPage = {
