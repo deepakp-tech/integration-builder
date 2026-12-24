@@ -55,7 +55,7 @@ export function LineChart({ label, values, names, describe, reference }: Props) 
             tabIndex={0}
             role="img"
             aria-label={describe(i)}
-            className="fill-harbor stroke-paper outline-none focus:stroke-harbor-soft"
+            className="fill-harbor stroke-paper outline-none focus:stroke-ink"
             strokeWidth="2"
             onMouseEnter={() => setHi(i)}
             onMouseLeave={() => setHi(null)}

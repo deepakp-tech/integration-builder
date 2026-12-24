@@ -153,9 +153,9 @@ export default function Person() {
         <Search />
       </div>
 
-      <section aria-label={copy.summary.label} className="panel grid grid-cols-4">
+      <section aria-label={copy.summary.label} className="panel grid md:grid-cols-4">
         {stats.map((s) => (
-          <div key={s.label} className="border-l border-line-2 px-5 py-4 first:border-l-0">
+          <div key={s.label} className="border-t border-line-2 px-5 py-4 first:border-t-0 md:border-l md:border-t-0 md:first:border-l-0">
             <div className="small">{s.label}</div>
             <div className={`num text-2xl font-bold ${s.warn ? 'text-ochre-ink' : ''}`}>{s.value}</div>
             {s.note && <div className="small">{s.note}</div>}

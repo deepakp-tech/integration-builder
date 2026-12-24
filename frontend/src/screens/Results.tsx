@@ -27,10 +27,10 @@ const sentence = (v: unknown) => text(v).replace(/^./, (c) => c.toUpperCase());
 function Summary({ data, app }: { data: ResultsData; app: string }) {
   const known = (n: number | null) => (n === null ? <span className="text-lg text-ink-3">{copy.unknown}</span> : n);
   const full = data.run_metadata.coverage === 'full';
-  const cell = 'border-l border-line-2 px-5 py-4 first:border-l-0';
+  const cell = 'border-t border-line-2 px-5 py-4 first:border-t-0 md:border-l md:border-t-0 md:first:border-l-0';
   const figure = 'num text-2xl font-bold';
   return (
-    <section aria-label={copy.summary} className="panel grid grid-cols-4">
+    <section aria-label={copy.summary} className="panel grid md:grid-cols-4">
       <div className={cell}><div className="small">{copy.members}</div><div className={figure}>{known(data.people.members)}</div></div>
       <div className={cell}><div className="small">{copy.invitations}</div><div className={figure}>{known(data.people.pending_invitations)}</div></div>
       <div className={cell}>
