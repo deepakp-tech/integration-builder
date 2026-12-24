@@ -89,6 +89,8 @@ export const savingsTotal = () => ({
   seats: APPS.reduce((n, a) => n + unusedSeats(a), 0),
   monthly: APPS.reduce((n, a) => n + unusedSeats(a) * a.price, 0),
 });
+/** What a year of an app costs at its sample price; null when its seats or price aren't known. */
+export const yearlyValue = (app: SampleApp) => (app.people === null || !app.price ? null : app.people * app.price * 12);
 /** Whole dollars, as every money figure here is shown. */
 export const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
 

@@ -197,11 +197,18 @@ export const renewalsPage = {
   title: 'Renewals',
   lede: 'Upcoming contract renewals in the next 90 days, paired with current seat use.',
   tableTitle: 'Upcoming renewals',
+  value: {
+    label: 'Yearly value renewing in the next 90 days',
+    note: (apps: number) => `${apps} ${apps === 1 ? 'app' : 'apps'}: seats times sample price times 12. Calendly not included.`,
+    missing: (apps: number) => `${apps} more not counted, because the seats or price aren't known.`,
+  },
+  notKnown: 'Not known',
   columns: {
     app: 'Application',
     date: 'Renewal date',
     days: 'Time left',
     usage: 'Active / seats',
+    value: 'Yearly value (estimate)',
     health: 'Usage level',
     action: 'Action',
   },
