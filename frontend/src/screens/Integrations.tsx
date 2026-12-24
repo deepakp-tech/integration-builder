@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useLoad } from '../api/hooks';
 import type { Job, JobState } from '../api/types';
+import { AppTile } from '../components/AppTile';
 import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
 import { buttonClass } from '../components/Button';
@@ -69,7 +70,7 @@ export default function Integrations() {
         const name = appName(j);
         return (
           <div className="flex items-center gap-3">
-            <span className="tile" aria-hidden="true">{name[0]}</span>
+            <AppTile name={name} />
             <div>
               <div className="font-semibold">{name}</div>
               <div className="small mono">{j.id}</div>

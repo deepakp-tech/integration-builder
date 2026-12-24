@@ -3,6 +3,7 @@ import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
+import { AppTile } from '../components/AppTile';
 import { Badge } from '../components/Badge';
 import { buttonClass } from '../components/Button';
 import { Donut } from '../components/charts/Donut';
@@ -96,6 +97,8 @@ export default function Overview() {
         </div>
       </div>
 
+      <Kpis calendly={calendly} />
+
       <section aria-labelledby="attn" className="raised py-2">
         <div className="flex items-baseline justify-between px-6 pb-2 pt-3.5">
           <h2 id="attn" className="h2">{copy.attention}</h2>
@@ -104,7 +107,7 @@ export default function Overview() {
         <ul>
           {items.map((it) => (
             <li key={it.id} className="flex flex-wrap items-center gap-3.5 border-t border-line-2 px-6 py-3.5">
-              <span className="tile" aria-hidden="true">{it.name[0]}</span>
+              <AppTile name={it.name} />
               <div className="min-w-0 flex-main">
                 <div className="flex items-center gap-2 font-semibold">
                   {it.name} <Badge tone={it.live ? 'ok' : 'idle'}>{it.live ? copy.live.badge : copy.live.sample}</Badge>
@@ -118,8 +121,6 @@ export default function Overview() {
           {items.length === 0 && <li className="small px-6 py-3">{copy.nothing}</li>}
         </ul>
       </section>
-
-      <Kpis calendly={calendly} />
 
       <div className="flex flex-wrap items-stretch gap-6">
         <section aria-labelledby="trend-h" className="panel min-w-0 flex-main px-6 py-5">
@@ -150,14 +151,14 @@ export default function Overview() {
         </section>
       </div>
 
-      <section aria-label={copy.summary.label} className="grid grid-cols-3 gap-4">
+      <section aria-label={copy.summary.label} className="summary-cards">
         {summaryCards.map((card) => (
           <motion.div
             key={card.to}
             data-tour={card.tour}
             whileHover={still ? undefined : { y: -2 }}
             transition={{ duration: 0.15, ease: [0.2, 0.7, 0.2, 1] }}
-            className="panel flex flex-col justify-between gap-3 px-5 py-4 transition-colors hover:border-ink-3"
+            className="panel flex flex-col justify-between gap-3 px-5 py-4"
           >
             <div>
               <div className="flex items-center justify-between gap-2">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { AppTile } from '../../components/AppTile';
 import { Badge } from '../../components/Badge';
 import { Button, buttonClass } from '../../components/Button';
 import { ConnectionLine, type LineState } from '../../components/ConnectionLine';
@@ -116,7 +117,7 @@ export function AppsTable({ rows, tab, onTab, onOpen }: Props) {
                 <tr key={r.id} data-app={r.id} className="cursor-pointer" onClick={() => onOpen(r.id)}>
                   <td>
                     <div className="flex items-center gap-3">
-                      <span className="tile" aria-hidden="true">{r.name[0].toUpperCase()}</span>
+                      <AppTile name={r.name} />
                       <div>
                         <button type="button" className="seal-target rounded-sm text-left font-semibold" onClick={(e) => { e.stopPropagation(); onOpen(r.id); }}>{r.name}</button>
                         <div className="small flex items-center gap-2">

@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { AppTile } from '../../components/AppTile';
 import { Badge } from '../../components/Badge';
 import { Button, buttonClass } from '../../components/Button';
 import { overview } from '../../copy/dashboard';
@@ -21,7 +22,7 @@ function CalendlyLine({ calendly, onReview }: { calendly: Calendly; onReview: ()
     : copy.liveRow(live.unused);
   return (
     <li className="flex flex-wrap items-center gap-3 border-t border-line-2 py-3" data-app="calendly">
-      <span className="tile" aria-hidden="true">C</span>
+      <AppTile name="Calendly" />
       <div className="min-w-0 flex-main">
         <div className="flex items-center gap-2 font-semibold">Calendly {live && <Badge tone="ok">{overview.live.badge}</Badge>}</div>
         <div className="small">{text}</div>
@@ -44,7 +45,7 @@ export function Savings({ calendly, onReview }: { calendly: Calendly; onReview: 
         <CalendlyLine calendly={calendly} onReview={() => onReview('calendly')} />
         {rows.slice(0, all ? rows.length : TOP).map((a) => (
           <li key={a.id} className="flex flex-wrap items-center gap-3 border-t border-line-2 py-3">
-            <span className="tile" aria-hidden="true">{a.name[0].toUpperCase()}</span>
+            <AppTile name={a.name} />
             <div className="min-w-0 flex-main">
               <div className="flex items-center gap-2 font-semibold">{a.name} <Badge tone="idle">{overview.live.sample}</Badge></div>
               <div className="small num">{copy.row(unusedSeats(a), `$${(unusedSeats(a) * a.price).toLocaleString('en-US')}`)} <span className="text-ochre-ink">({overview.kpis.estimate})</span></div>

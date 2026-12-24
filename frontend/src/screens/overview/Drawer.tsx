@@ -1,6 +1,7 @@
 import { X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { AppTile } from '../../components/AppTile';
 import { Badge } from '../../components/Badge';
 import { buttonClass } from '../../components/Button';
 import { Donut } from '../../components/charts/Donut';
@@ -17,7 +18,7 @@ const copy = overview.drawer;
 function Head({ name, badge, onClose }: { name: string; badge: 'live' | 'sample' | null; onClose: () => void }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="tile" aria-hidden="true">{name[0].toUpperCase()}</span>
+      <AppTile name={name} />
       <h2 className="h2 flex-1">{name}</h2>
       {badge && <Badge tone={badge === 'live' ? 'ok' : 'idle'}>{overview.live[badge === 'live' ? 'badge' : 'sample']}</Badge>}
       <button type="button" className={buttonClass('quiet')} aria-label={copy.close} onClick={onClose}>

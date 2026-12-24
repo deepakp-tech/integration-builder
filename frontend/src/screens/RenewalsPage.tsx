@@ -1,5 +1,6 @@
 import { useSearchParams } from 'react-router-dom';
 
+import { AppTile } from '../components/AppTile';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { DataTable, type Column } from '../components/DataTable';
@@ -25,7 +26,7 @@ export default function RenewalsPage() {
       header: copy.columns.app,
       render: (a) => (
         <div className="flex items-center gap-3">
-          <span className="tile" aria-hidden="true">{a.name[0].toUpperCase()}</span>
+          <AppTile name={a.name} />
           <div className="flex items-center gap-2 font-semibold">
             {a.name} <Badge tone="idle">{overview.live.sample}</Badge>
           </div>

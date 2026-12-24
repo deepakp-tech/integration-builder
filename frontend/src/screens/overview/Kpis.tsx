@@ -32,17 +32,17 @@ function useCountUp(target: number) {
   return still ? target : value;
 }
 
-function Figure({ label, value, note, money, estimate }: { label: string; value: number; note: string; money?: boolean; estimate?: boolean }) {
+function Figure({ label, value, note, money, estimate, hero }: { label: string; value: number; note: string; money?: boolean; estimate?: boolean; hero?: boolean }) {
   const shown = useCountUp(value);
   const format = (n: number) => `${money ? '$' : ''}${n.toLocaleString('en-US')}`;
   return (
-    <div className="border-l border-line-2 px-5 py-4 first:border-l-0">
-      <div className="small">{label}</div>
-      <div className="num text-2xl font-bold">
+    <div className={hero ? 'kpi-hero bg-brand px-6 py-5 text-paper' : 'px-6 py-5'}>
+      <div className={hero ? 'text-sm font-semibold' : 'small'}>{label}</div>
+      <div className={`num font-bold ${hero ? 'text-hero' : 'text-figure'}`}>
         <span aria-hidden="true">{format(shown)}</span>
         <span className="sr-only">{format(value)}</span> {estimate && <Badge tone="warn">{overview.kpis.estimate}</Badge>}
       </div>
-      <div className="small">{note}</div>
+      <div className={hero ? 'text-sm' : 'small'}>{note}</div>
     </div>
   );
 }
@@ -52,11 +52,11 @@ export function Kpis({ calendly }: { calendly: Calendly }) {
   const live = calendly.status === 'live';
   const connected = APPS.filter((a) => a.people !== null).length + (live ? 1 : 0);
   return (
-    <section data-tour="kpis" aria-label={copy.label} className="panel grid grid-cols-4">
+    <section data-tour="kpis" aria-label={copy.label} className="panel kpis">
+      <Figure label={copy.savings} value={APPS.reduce((n, a) => n + unusedSeats(a) * a.price, 0)} note={copy.savingsNote} money estimate hero />
       <Figure label={copy.connected} value={connected} note={copy.connectedNote(live)} />
       <Figure label={copy.active} value={WEEKLY_ACTIVE[WEEKLY_ACTIVE.length - 1]} note={copy.activeNote} />
       <Figure label={copy.unused} value={APPS.reduce((n, a) => n + unusedSeats(a), 0)} note={copy.unusedNote} />
-      <Figure label={copy.savings} value={APPS.reduce((n, a) => n + unusedSeats(a) * a.price, 0)} note={copy.savingsNote} money estimate />
     </section>
   );
 }
