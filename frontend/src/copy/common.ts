@@ -12,6 +12,7 @@ export const nav = {
   savings: 'Savings',
   renewals: 'Renewals',
   people: 'People',
+  myUsage: 'My usage',
   integrations: 'Integrations',
   connect: 'Connect an app',
   current: (app: string) => `${app} setup`,

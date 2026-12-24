@@ -46,7 +46,7 @@ class SignIn(BaseModel):
 
 
 class DemoSignIn(BaseModel):
-    customer: str
+    account: str
 
 
 class TokenIn(BaseModel):
@@ -75,19 +75,26 @@ class _SignedOut(Exception):
     pass
 
 
+class _AdminsOnly(Exception):
+    pass
+
+
 def create_app(orch: Orchestrator, ui_dir: Path | None = None, auth: Auth | None = None) -> FastAPI:
     """``auth=None`` turns sign-in off, for tests of a single customer. ``app_factory`` always
     passes it."""
     app = FastAPI(title="AI Integration Builder")
 
     def tenant(request: Request) -> str | None:
-        """Runs before every job route: the caller must be signed in, and a job in the path must
-        belong to the caller's customer. Another customer's job looks like one that never was."""
+        """Runs before every job route: the caller must be signed in as an admin, and a job in the
+        path must belong to the caller's customer. Another customer's job looks like one that never
+        was."""
         if auth is None:
             return None
         account = auth.account(request.cookies.get(COOKIE))
         if account is None:
             raise _SignedOut
+        if account.role != "admin":
+            raise _AdminsOnly
         job_id = request.path_params.get("job_id")
         if job_id is not None and orch.tenant_of(job_id) != account.tenant_id:
             raise NotFound("We couldn't find that build.")
@@ -100,16 +107,21 @@ def create_app(orch: Orchestrator, ui_dir: Path | None = None, auth: Auth | None
     async def _signed_out(_: Request, e: _SignedOut):
         return _error(401, "signed_out", "Sign in to continue.")
 
+    @app.exception_handler(_AdminsOnly)
+    async def _admins_only(_: Request, e: _AdminsOnly):
+        return _error(403, "admins_only", "Only an IT admin can see or change app connections.")
+
     @public.get("/health")
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
     @public.get("/session")
-    def session(request: Request) -> dict[str, Any]:
+    def session(request: Request) -> Response:
         account = auth.account(request.cookies.get(COOKIE)) if auth else None
         if account is None:
-            raise _SignedOut
-        return account.public()
+            demo = {"demo_access": auth is not None and auth.demo}
+            return _error(401, "signed_out", "Sign in to continue.", demo)
+        return JSONResponse(account.public())
 
     @public.post("/session")
     def sign_in(body: SignIn, request: Request) -> Response:
@@ -123,13 +135,9 @@ def create_app(orch: Orchestrator, ui_dir: Path | None = None, auth: Auth | None
             return _error(401, "wrong_details", "That email and password don't match.")
         return _start_session(request, *found)
 
-    @public.get("/session/options")
-    def session_options() -> dict[str, bool]:
-        return {"demo_access": auth is not None and auth.demo}
-
     @public.post("/session/demo")
     def demo_sign_in(body: DemoSignIn, request: Request) -> Response:
-        found = auth.demo_sign_in(body.customer) if auth else None
+        found = auth.demo_sign_in(body.account) if auth else None
         if found is None:
             raise NotFound("That demo isn't available.")
         return _start_session(request, *found)

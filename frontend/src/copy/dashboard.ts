@@ -146,6 +146,14 @@ export const person = {
   calendlyLive: 'Per-person use not available yet',
 };
 
+/** An employee's own page. */
+export const myUsage = {
+  title: 'My usage',
+  meta: (name: string, title: string, team: string, email: string) => `${name}. ${title}, ${team} team. ${email}`,
+  apps: 'My apps',
+  none: "We don't have any usage to show for you yet",
+};
+
 export const toast = {
   verified: (role: 'admin' | 'user') => `Connection verified: ${role === 'admin' ? 'admin' : 'regular user'} key`,
   planSealed: 'Plan approved and sealed',

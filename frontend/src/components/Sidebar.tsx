@@ -1,5 +1,5 @@
 import { motion, useReducedMotion } from 'framer-motion';
-import { CalendarClock, LayoutDashboard, Menu, PiggyBank, Plug, Plus, Settings2, Users, X } from 'lucide-react';
+import { CalendarClock, ChartColumn, LayoutDashboard, Menu, PiggyBank, Plug, Plus, Settings2, Users, X } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useLocation } from 'react-router-dom';
 
@@ -22,12 +22,14 @@ const signOut = () => {
 /** `job` is the newest job, if any. The user block shows the signed-in account. */
 interface Props {
   jobs: Job[];
+  /** An employee has one page: nothing about jobs or other people. */
+  employee?: boolean;
   /** Attention items that aren't jobs (the dashboards' sample apps). */
   extraAttention?: number;
   onSearch?: () => void;
 }
 
-export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
+export function Sidebar({ jobs, employee = false, extraAttention = 0, onSearch }: Props) {
   const { pathname } = useLocation();
   const still = useReducedMotion();
   const account = useAccount();
@@ -36,7 +38,8 @@ export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
   const job = jobs[0];
   const attention = attentionCount(jobs) + extraAttention;
   const onJob = pathname.startsWith('/jobs/');
-  const items = [
+  const mine = [{ to: '/', label: nav.myUsage, icon: ChartColumn, on: true, count: 0 }];
+  const items = employee ? mine : [
     { to: '/', label: nav.dashboard, icon: LayoutDashboard, on: pathname === '/', count: attention },
     { to: '/savings', label: nav.savings, icon: PiggyBank, on: pathname === '/savings' },
     { to: '/renewals', label: nav.renewals, icon: CalendarClock, on: pathname === '/renewals' },
@@ -100,7 +103,7 @@ export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
               <div>{account.tenant_name} · {account.title}</div>
             </div>
             <button type="button" onClick={signOut} className="sidebar-link self-start rounded-md py-1 text-sm font-semibold text-harbor-soft transition-colors hover:text-paper">
-              {demo ? accountCopy.switchCustomer : accountCopy.signOut}
+              {demo ? accountCopy.switchAccount : accountCopy.signOut}
             </button>
           </section>
         )}

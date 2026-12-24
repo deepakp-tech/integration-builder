@@ -5,8 +5,8 @@ account whose password is missing or too short can't sign in, so nothing is open
 Sessions live in process memory, like vendor tokens: a restart signs everyone out. Production
 replaces this with the customer's own single sign-on.
 
-``DEMO_ACCESS=true`` lets anyone start a session as either invented customer without a password. It
-is off by default and changes nothing about what a session may see.
+``DEMO_ACCESS=true`` lets anyone start a session as one of these invented people without a password.
+It is off by default and changes nothing about what a session may see.
 """
 
 import hashlib
@@ -18,6 +18,7 @@ import threading
 import time
 from collections.abc import Callable
 from dataclasses import dataclass
+from typing import Literal
 
 log = logging.getLogger("app.auth")
 
@@ -34,25 +35,48 @@ class Account:
     title: str
     tenant_id: str
     tenant_name: str
+    role: Literal["admin", "employee"]
+    person_id: str | None = None  # the sample person this account is, for "My usage"
 
-    def public(self) -> dict[str, str]:
+    def public(self) -> dict[str, str | None]:
         return {
             "name": self.name,
             "email": self.email,
             "title": self.title,
             "tenant_id": self.tenant_id,
             "tenant_name": self.tenant_name,
+            "role": self.role,
+            "person_id": self.person_id,
         }
 
 
-# Invented customers. The variable holds that account's password.
+# Invented people and customers. The variable holds that account's password.
 ACCOUNTS: dict[str, Account] = {
     "NORTHWIND_PASSWORD": Account(
-        "priya@northwind.example", "Priya Sharma", "IT admin", "northwind", "Northwind"
+        "priya@northwind.example", "Priya Sharma", "IT admin", "northwind", "Northwind", "admin"
+    ),
+    "MEI_PASSWORD": Account(
+        "mei@example.com",
+        "Mei Lin",
+        "Product designer",
+        "northwind",
+        "Northwind",
+        "employee",
+        person_id="mei",
     ),
     "ALDER_PASSWORD": Account(
-        "tom@alderhealth.example", "Tom Reyes", "SaaS operations", "alder-health", "Alder Health"
+        "tom@alderhealth.example",
+        "Tom Reyes",
+        "SaaS operations",
+        "alder-health",
+        "Alder Health",
+        "admin",
     ),
+}
+DEMO_ACCOUNTS = {
+    "priya": ACCOUNTS["NORTHWIND_PASSWORD"],
+    "mei": ACCOUNTS["MEI_PASSWORD"],
+    "tom": ACCOUNTS["ALDER_PASSWORD"],
 }
 
 
@@ -109,9 +133,9 @@ class Auth:
             self._failures.pop(email, None)
             return self._start(account, now), account
 
-    def demo_sign_in(self, customer: str) -> tuple[str, Account] | None:
-        """A normal session without a password; None when demo access is off or no such customer."""
-        account = next((a for a in ACCOUNTS.values() if a.tenant_id == customer), None)
+    def demo_sign_in(self, name: str) -> tuple[str, Account] | None:
+        """A normal session without a password; None when demo access is off or no such account."""
+        account = DEMO_ACCOUNTS.get(name)
         if not self.demo or account is None:
             return None
         with self._lock:

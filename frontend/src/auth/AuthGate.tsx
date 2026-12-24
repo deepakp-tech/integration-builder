@@ -5,7 +5,7 @@ import type { Account } from '../api/types';
 import { errors } from '../copy/common';
 import { setWorkspace } from '../sample/workspace';
 import { AccountContext } from './account';
-import { useDemo } from './demo';
+import { DemoContext, recallDemo, rememberDemo } from './demo';
 import { SignIn } from './SignIn';
 
 type State = { status: 'checking' } | { status: 'out'; notice: string | null } | { status: 'in'; account: Account };
@@ -14,7 +14,7 @@ type State = { status: 'checking' } | { status: 'out'; notice: string | null } |
  *  just decides which screen to draw. */
 export function AuthGate({ children }: { children: ReactNode }) {
   const [state, setState] = useState<State>({ status: 'checking' });
-  const demo = useDemo();
+  const [demo, setDemo] = useState(false);
   const enter = useCallback((account: Account) => {
     setWorkspace(account.tenant_id);
     setState({ status: 'in', account });
@@ -22,8 +22,21 @@ export function AuthGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     let live = true;
     api.session().then(
-      (account) => live && enter(account),
-      (e) => live && setState({ status: 'out', notice: e instanceof ApiError && e.status !== 401 ? errors.network : null }),
+      (account) => {
+        if (!live) return;
+        setDemo(recallDemo());
+        enter(account);
+      },
+      (e) => {
+        if (!live) return;
+        const signedOut = e instanceof ApiError && e.status === 401;
+        if (signedOut) {
+          const on = e.details.demo_access === true;
+          rememberDemo(on);
+          setDemo(on);
+        }
+        setState({ status: 'out', notice: e instanceof ApiError && !signedOut ? errors.network : null });
+      },
     );
     return () => {
       live = false;
@@ -32,7 +45,10 @@ export function AuthGate({ children }: { children: ReactNode }) {
   // A session that ends mid-use: load afresh, so nothing of the last customer stays in memory.
   useEffect(() => onSignedOut(() => window.location.reload()), []);
   if (state.status === 'checking') return null;
-  if (state.status === 'out' && demo === null) return null;
-  if (state.status === 'out') return <SignIn demo={demo === true} notice={state.notice} onSignedIn={enter} />;
-  return <AccountContext.Provider value={state.account}>{children}</AccountContext.Provider>;
+  if (state.status === 'out') return <SignIn demo={demo} notice={state.notice} onSignedIn={enter} />;
+  return (
+    <DemoContext.Provider value={demo}>
+      <AccountContext.Provider value={state.account}>{children}</AccountContext.Provider>
+    </DemoContext.Provider>
+  );
 }

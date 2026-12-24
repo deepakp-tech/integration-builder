@@ -161,4 +161,8 @@ export interface Account {
   title: string;
   tenant_id: string;
   tenant_name: string;
+  /** Missing counts as admin on the page; the server decides what is allowed. */
+  role?: 'admin' | 'employee';
+  /** The sample person an employee account belongs to. */
+  person_id?: string | null;
 }

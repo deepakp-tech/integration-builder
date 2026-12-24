@@ -59,7 +59,8 @@ Connector run (`run.state`): `STARTED`, `FETCHING`, `VALIDATING`, `PUBLISHED`, `
 ## Endpoints
 
 Every `/jobs` route needs a signed-in session cookie and answers `401` `signed_out` without one. A
-job of another customer answers `404`, exactly like a job that does not exist.
+job of another customer answers `404`, exactly like a job that does not exist. An account with the
+`employee` role gets `403` `admins_only` on every `/jobs` route.
 
 ### `POST /session`
 
@@ -67,25 +68,23 @@ Sign in. Request: `{ "email": "priya@northwind.example", "password": "..." }`. R
 an `HttpOnly` session cookie:
 
 ```json
-{ "name": "Priya Sharma", "email": "priya@northwind.example", "title": "IT admin", "tenant_id": "northwind", "tenant_name": "Northwind" }
+{ "name": "Priya Sharma", "email": "priya@northwind.example", "title": "IT admin", "tenant_id": "northwind", "tenant_name": "Northwind", "role": "admin", "person_id": null }
 ```
 
+`role` is `"admin"` or `"employee"`. `person_id` is the sample person an employee account belongs to.
+
 `401` `wrong_details`; `429` `too_many_attempts` after 10 wrong tries in 5 minutes.
-
-### `GET /session/options`
-
-Public. Says only whether demo access is on. Response `200`: `{ "demo_access": true }`.
 
 ### `POST /session/demo`
 
 Sign in without a password, when the server runs with `DEMO_ACCESS=true` (off by default). Request:
-`{ "customer": "northwind" }` or `{ "customer": "alder-health" }`. The response, cookie and expiry
-are those of `POST /session`, and the session sees only that customer's jobs. `404` `not_found` when
-demo access is off or the customer is unknown.
+`{ "account": "priya" }`, `"mei"` or `"tom"`. The response, cookie, expiry and limits are those of
+`POST /session`. `404` `not_found` when demo access is off or the account is unknown.
 
 ### `GET /session`
 
-The signed-in account, as above, or `401` `signed_out`.
+The signed-in account, as above, or `401` `signed_out` with `details` `{ "demo_access": false }`:
+whether the sign-in page may offer demo accounts.
 
 ### `POST /session/end`
 
