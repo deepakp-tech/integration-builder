@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom';
 
 import { flow, stages, type Stage } from '../copy/flow';
 import { ConnectionLine } from './ConnectionLine';
+import { ConnectionScene } from './ConnectionScene';
 
 interface Props {
   stage: Stage;
@@ -31,6 +32,7 @@ export function FlowHeader({ stage, title, app, keyNote, stopped }: Props) {
         <p className="small num">{flow.step(s.num, s.name)}</p>
       </div>
       <div className="panel px-6 py-5">
+        {stage === 'connect' && <div className="mb-4 hidden sm:block"><ConnectionScene app={app} /></div>}
         <ConnectionLine
           nodes={[still(s.nodes[0]), still(s.nodes[1]), still(s.nodes[2])]}
           wires={[still(s.wires[0]), still(s.wires[1])]}
