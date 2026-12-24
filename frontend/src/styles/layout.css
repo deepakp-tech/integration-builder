@@ -27,6 +27,8 @@ body { margin: 0; min-height: 100vh; }
   .sidebar-body { display: flex; flex: 1; padding-block: 0; }
 }
 @media (max-width: 899px) { .main { flex-basis: 100%; padding: 24px 16px 40px; } }
+/* The tour card clears the sidebar column, which isn't there on narrow screens. */
+@media (max-width: 899px) { .tour-card { left: 16px; max-width: calc(100vw - 32px); } }
 .wrap { max-width: 1440px; margin-inline: auto; }
 .kpis { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); overflow: hidden; }
 .kpis > div + div + div { border-left: 1px solid var(--line-2); }

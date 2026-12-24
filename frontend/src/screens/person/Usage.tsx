@@ -71,7 +71,7 @@ export function Usage({ person, own = false, search, calendly }: Props) {
     <Dashboard>
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div className="flex items-center gap-4">
-          <span aria-hidden="true" className="inline-flex h-14 w-14 items-center justify-center rounded-full bg-night text-lg font-bold text-paper">{initials(person.name)}</span>
+          <span aria-hidden="true" className="inline-flex h-14 w-14 flex-none items-center justify-center rounded-full bg-night text-lg font-bold text-paper">{initials(person.name)}</span>
           <div>
             <h1 className="h1">{own ? myUsage.title : person.name}</h1>
             <p className="small mt-1">{meta}</p>
