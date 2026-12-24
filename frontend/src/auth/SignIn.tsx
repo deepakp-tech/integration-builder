@@ -56,10 +56,10 @@ export function SignIn({ demo, notice, onSignedIn }: Props) {
   };
 
   return (
-    <div className="shell min-h-screen">
+    <div className="signin shell min-h-screen">
       <section aria-label={nav.product} className="signin-aside flex flex-col gap-10 px-10 py-10 text-night-text">
         <p className="flex items-center gap-2.5 text-base font-bold text-paper"><Logo /> {nav.product}</p>
-        <div className="my-auto flex flex-col gap-6">
+        <div className="signin-more my-auto flex flex-col gap-6">
           <p className="text-2xl font-bold text-paper">{copy.promise}</p>
           <ul className="flex flex-col gap-4">
             {copy.points.map((p) => (
@@ -70,7 +70,7 @@ export function SignIn({ demo, notice, onSignedIn }: Props) {
             ))}
           </ul>
         </div>
-        <p className="text-sm">{copy.prototype}</p>
+        <p className="signin-more text-sm">{copy.prototype}</p>
       </section>
       <main className="main flex items-center justify-center">
         <div className="signin-form flex flex-col gap-5">
