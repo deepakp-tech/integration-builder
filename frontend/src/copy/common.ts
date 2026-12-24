@@ -6,6 +6,8 @@ export const errors = {
 export const nav = {
   product: 'SaaS Manager',
   label: 'Main',
+  openMenu: 'Open menu',
+  closeMenu: 'Close menu',
   dashboard: 'Dashboard',
   savings: 'Savings',
   renewals: 'Renewals',

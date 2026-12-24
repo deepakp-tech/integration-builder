@@ -4,10 +4,30 @@
 
 body { margin: 0; min-height: 100vh; }
 .tour-target { outline: 3px solid var(--harbor); outline-offset: 4px; border-radius: var(--r-lg); }
-.sidebar-link:focus-visible, .seal-target:focus-visible { outline: none; box-shadow: var(--focus); }
+.seal-target:focus-visible { outline: none; box-shadow: var(--focus); }
+.sidebar-link:focus-visible { outline: none; box-shadow: var(--focus-night); }
 .signin-aside { flex: 1 1 320px; box-sizing: border-box; background: linear-gradient(160deg, var(--night) 40%, var(--harbor-2)); }
 .signin-aside p { margin: 0; }
 .signin-aside ul { margin: 0; padding: 0; list-style: none; }
 .signin-form { width: 100%; max-width: 400px; }
-/* Keeps "Sign out" in view on long pages; on narrow screens the sidebar sits above the page. */
-@media (min-width: 900px) { .sidebar { position: sticky; top: 0; align-self: flex-start; height: 100vh; box-sizing: border-box; overflow-y: auto; } }
+/* Narrow: a top bar with a menu button. From 900px: a fixed column that keeps "Sign out" in view. */
+.sidebar { flex: 1 1 100%; box-sizing: border-box; padding-block: 8px; }
+.sidebar-toggle { display: inline-flex; }
+.sidebar-body { display: none; padding-block: 16px; }
+.sidebar-body.is-open { display: flex; }
+@media (min-width: 900px) {
+  .sidebar { flex: none; width: 232px; padding-block: 20px; gap: 24px; position: sticky; top: 0; align-self: flex-start; height: 100vh; overflow-y: auto; }
+  .sidebar-toggle { display: none; }
+  .sidebar-body { display: flex; flex: 1; padding-block: 0; }
+}
+@media (max-width: 899px) { .main { flex-basis: 100%; padding: 24px 16px 40px; } }
+.wrap { max-width: 1440px; margin-inline: auto; }
+.kpis { display: grid; grid-template-columns: 1.5fr repeat(3, 1fr); overflow: hidden; }
+.kpis > div + div + div { border-left: 1px solid var(--line-2); }
+.kpi-hero .badge { background: var(--brand-1); color: var(--paper); vertical-align: middle; }
+.summary-cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 24px; }
+@media (max-width: 1099px) {
+  .kpis { grid-template-columns: repeat(3, 1fr); }
+  .kpi-hero { grid-column: 1 / -1; }
+}
+@media (max-width: 599px) { .kpis { grid-template-columns: 1fr; } .kpis > div + div + div { border-left: 0; border-top: 1px solid var(--line-2); } }
