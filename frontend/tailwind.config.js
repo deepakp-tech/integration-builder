@@ -28,7 +28,7 @@ export default {
       },
       width: { sidebar: '232px', drawer: '440px', palette: '560px', tip: '300px' },
       maxHeight: { palette: '480px' },
-      gridTemplateColumns: { bars: '150px 1fr 96px', timeline: '150px 1fr 110px' },
+      gridTemplateColumns: { bars: '150px 1fr 96px', timeline: '150px 1fr 110px', 'timeline-narrow': 'minmax(0, 1fr) 64px 76px' },
       maxWidth: { plan: '860px', calendar: '280px', 20: '80px' },
       flex: { main: '999 1 540px', side: '1 1 300px', half: '1 1 260px' },
       height: { hair: '3px' },

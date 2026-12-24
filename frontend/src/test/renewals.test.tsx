@@ -6,6 +6,7 @@ import type { Account } from '../api/types';
 import { App } from '../App';
 import { AccountContext } from '../auth/account';
 import { APPS, yearlyValue, type SampleApp } from '../sample/portfolio';
+import { renewalHealth } from '../screens/overview/Renewals';
 import { RenewalValue } from '../screens/overview/RenewalValue';
 
 const mei: Account = { name: 'Mei Lin', email: 'mei@example.com', title: 'Product designer', tenant_id: 'northwind', tenant_name: 'Northwind', role: 'employee', person_id: 'mei' };
@@ -60,5 +61,28 @@ describe('renewal value', () => {
     expect(screen.queryByRole('region', { name: LABEL })).toBeNull();
     expect(screen.queryByText('Upcoming renewals')).toBeNull();
     expect(screen.queryByRole('link', { name: 'Renewals' })).toBeNull();
+  });
+});
+
+describe('usage level', () => {
+  const SHAPE = { good: 'circle', fair: 'polygon', poor: 'rect' } as const;
+  const shapeIn = (el: Element) => [...el.querySelectorAll('circle, polygon, rect')].map((s) => s.tagName);
+
+  it('has its own shape, the same on the timeline and in the legend', () => {
+    open('/renewals');
+    const seen = new Set<string>();
+    for (const button of within(screen.getByRole('list', { name: 'Timeline of renewals' })).getAllByRole('button')) {
+      const health = renewalHealth(APPS.find((a) => button.textContent!.startsWith(a.name))!);
+      expect(shapeIn(button)).toEqual([SHAPE[health]]);
+      seen.add(health);
+    }
+    expect([...seen].sort()).toEqual(['fair', 'good', 'poor']);
+
+    const section = screen.getByRole('region', { name: 'Renewals in the next 90 days' });
+    const legend = [...section.querySelectorAll('ul[aria-hidden] li')];
+    expect(legend.map((li) => [li.textContent, ...shapeIn(li)])).toEqual([
+      ['Well used', 'circle'], ['Partly used', 'polygon'], ['Little used', 'rect'],
+    ]);
+    expect(section).toHaveTextContent('Colour and shape show how much of each licence is used.');
   });
 });

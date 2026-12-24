@@ -83,7 +83,7 @@ export const overview = {
   },
   renewals: {
     title: 'Renewals in the next 90 days',
-    note: 'Coloured by how much of each licence is used.',
+    note: 'Colour and shape show how much of each licence is used.',
     empty: 'No renewals in the next 90 days',
     health: { good: 'Well used', fair: 'Partly used', poor: 'Little used' },
     in: (days: number) => `in ${days} days`,
