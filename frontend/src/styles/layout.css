@@ -5,3 +5,9 @@
 body { margin: 0; min-height: 100vh; }
 .tour-target { outline: 3px solid var(--harbor); outline-offset: 4px; border-radius: var(--r-lg); }
 .sidebar-link:focus-visible, .seal-target:focus-visible { outline: none; box-shadow: var(--focus); }
+.signin-aside { flex: 1 1 320px; box-sizing: border-box; background: linear-gradient(160deg, var(--night) 40%, var(--harbor-2)); }
+.signin-aside p { margin: 0; }
+.signin-aside ul { margin: 0; padding: 0; list-style: none; }
+.signin-form { width: 100%; max-width: 400px; }
+/* Keeps "Sign out" in view on long pages; on narrow screens the sidebar sits above the page. */
+@media (min-width: 900px) { .sidebar { position: sticky; top: 0; align-self: flex-start; height: 100vh; box-sizing: border-box; overflow-y: auto; } }

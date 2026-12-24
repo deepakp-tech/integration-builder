@@ -2,6 +2,8 @@
  *  Nothing here is about Calendly's numbers: Calendly comes from a live job or shows nothing.
  *  The connect flow must never import this file. */
 
+import { sized } from './workspace';
+
 export type Group = 'healthy' | 'attention' | 'setup' | 'engineer';
 export type Department = 'Design' | 'Sales' | 'Engineering' | 'Finance' | 'Marketing' | 'Support';
 export const DEPARTMENTS: Department[] = ['Design', 'Sales', 'Engineering', 'Finance', 'Marketing', 'Support'];
@@ -28,7 +30,7 @@ const B = 'Built-in connection';
 const A = 'Built with AI';
 
 function on(id: string, name: string, people: number, active: number, price: number, renewsIn: number | null, teams: Department[], extra: Partial<SampleApp> = {}): SampleApp {
-  return { id, name, kind: B, group: 'healthy', state: 'Healthy', tone: 'ok', updated: '2 hours ago', people, active, estimated: false, price, renewsIn, teams, ...extra };
+  return { id, name, kind: B, group: 'healthy', state: 'Healthy', tone: 'ok', updated: '2 hours ago', people: sized(people), active: sized(active), estimated: false, price, renewsIn, teams, ...extra };
 }
 function off(id: string, name: string, teams: Department[], engineer = false): SampleApp {
   return { id, name, kind: 'Not connected', group: engineer ? 'engineer' : 'setup', state: engineer ? 'With an engineer' : 'Needs setup', tone: 'idle', updated: engineer ? 'Sent 2 days ago' : 'Never', people: null, active: null, estimated: false, price: 0, renewsIn: null, teams };
@@ -61,8 +63,8 @@ export const APPS: SampleApp[] = [
 ];
 
 export const WEEKS = ['Sep 29', 'Oct 6', 'Oct 13', 'Oct 20', 'Oct 27', 'Nov 3', 'Nov 10', 'Nov 17', 'Nov 24', 'Dec 1', 'Dec 8', 'Dec 15'];
-export const WEEKLY_ACTIVE = [1012, 1030, 1041, 1038, 1065, 1079, 1092, 1088, 1110, 1124, 1131, 1146];
-export const WITH_ACCESS = 1284;
+export const WEEKLY_ACTIVE = [1012, 1030, 1041, 1038, 1065, 1079, 1092, 1088, 1110, 1124, 1131, 1146].map(sized);
+export const WITH_ACCESS = sized(1284);
 
 /** A gently rising 12-week series ending at the app's current active count. */
 export const appTrend = (app: SampleApp) =>

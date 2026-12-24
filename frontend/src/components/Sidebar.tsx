@@ -1,13 +1,22 @@
 import { motion, useReducedMotion } from 'framer-motion';
 import { Link, useLocation } from 'react-router-dom';
 
+import { api } from '../api/client';
 import type { Job } from '../api/types';
+import { useAccount } from '../auth/account';
+import { account as accountCopy } from '../copy/auth';
 import { nav } from '../copy/common';
 import { palette } from '../copy/dashboard';
 import { attentionCount, jobPath } from './jobs';
+import { Logo } from './Logo';
 
-/** `job` is the newest job, if any. The reference's user block is left out: there is no sign-in,
- *  and a made-up person must not appear next to real data. */
+/** Reloads even if the call fails, so nothing of this customer stays in memory. */
+const signOut = () => {
+  sessionStorage.clear();
+  void api.signOut().catch(() => undefined).finally(() => window.location.assign('/'));
+};
+
+/** `job` is the newest job, if any. The user block shows the signed-in account. */
 interface Props {
   jobs: Job[];
   /** Attention items that aren't jobs (the dashboards' sample apps). */
@@ -18,6 +27,7 @@ interface Props {
 export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
   const { pathname } = useLocation();
   const still = useReducedMotion();
+  const account = useAccount();
   const job = jobs[0];
   const attention = attentionCount(jobs) + extraAttention;
   const onJob = pathname.startsWith('/jobs/');
@@ -31,14 +41,9 @@ export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
     ...(job ? [{ to: jobPath(job), label: nav.current(job.app_name.replace(/^./, (c) => c.toUpperCase())), on: onJob }] : []),
   ];
   return (
-    <nav aria-label={nav.label} className="flex w-sidebar flex-col gap-6 bg-night px-3.5 py-5 text-night-text">
+    <nav aria-label={nav.label} className="sidebar flex w-sidebar flex-col gap-6 bg-night px-3.5 py-5 text-night-text">
       <Link to="/" className="sidebar-link flex items-center gap-2.5 rounded-md px-2 py-1 text-base font-bold text-paper no-underline hover:text-paper">
-        <svg width="26" height="26" viewBox="0 0 26 26" aria-hidden="true" fill="none" className="text-harbor-soft">
-          <rect x="1" y="1" width="24" height="24" rx="6" stroke="currentColor" strokeWidth="2" />
-          <circle cx="8" cy="13" r="2.5" fill="currentColor" />
-          <circle cx="18" cy="13" r="2.5" fill="currentColor" />
-          <path d="M10.5 13h5" stroke="currentColor" strokeWidth="2" />
-        </svg>
+        <Logo />
         {nav.product}
       </Link>
       {onSearch && (
@@ -77,6 +82,17 @@ export function Sidebar({ jobs, extraAttention = 0, onSearch }: Props) {
           </li>
         ))}
       </ul>
+      {account && (
+        <section aria-label={accountCopy.label} className="mt-auto flex flex-col gap-2 border-t border-ink-2 px-2 pt-4 text-sm">
+          <div>
+            <div className="font-semibold text-paper">{account.name}</div>
+            <div>{account.tenant_name} · {account.title}</div>
+          </div>
+          <button type="button" onClick={signOut} className="sidebar-link self-start rounded-md py-1 text-sm font-semibold text-harbor-soft transition-colors hover:text-paper">
+            {accountCopy.signOut}
+          </button>
+        </section>
+      )}
     </nav>
   );
 }

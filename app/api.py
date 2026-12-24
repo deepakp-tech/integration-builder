@@ -12,13 +12,17 @@ from pathlib import Path
 from typing import Any, Literal
 
 import httpx
-from fastapi import APIRouter, BackgroundTasks, FastAPI, Request
+from fastapi import APIRouter, BackgroundTasks, Depends, FastAPI, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse, Response
 from pydantic import BaseModel, Field
 
+from app.auth import COOKIE, SESSION_SECONDS, Account, Auth, TooManyAttempts
 from app.orchestrator import (
+    BACKUP_PROFILES,
+    DEFAULT_TENANT,
     Deps,
+    NotFound,
     Orchestrator,
     OrchestratorError,
     recording_vendor_client,
@@ -34,6 +38,11 @@ log = logging.getLogger("app.api")
 class CreateJob(BaseModel):
     app_name: str = Field(min_length=1)
     docs_url: str | None = None
+
+
+class SignIn(BaseModel):
+    email: str = Field(max_length=200)
+    password: str = Field(max_length=200)
 
 
 class TokenIn(BaseModel):
@@ -58,9 +67,71 @@ def _error(status: int, code: str, message: str, details: dict[str, Any] | None 
     return JSONResponse(status_code=status, content=body)
 
 
-def create_app(orch: Orchestrator, ui_dir: Path | None = None) -> FastAPI:
+class _SignedOut(Exception):
+    pass
+
+
+def create_app(orch: Orchestrator, ui_dir: Path | None = None, auth: Auth | None = None) -> FastAPI:
+    """``auth=None`` turns sign-in off, for tests of a single customer. ``app_factory`` always
+    passes it."""
     app = FastAPI(title="AI Integration Builder")
-    api = APIRouter(prefix="/api")
+
+    def tenant(request: Request) -> str | None:
+        """Runs before every job route: the caller must be signed in, and a job in the path must
+        belong to the caller's customer. Another customer's job looks like one that never was."""
+        if auth is None:
+            return None
+        account = auth.account(request.cookies.get(COOKIE))
+        if account is None:
+            raise _SignedOut
+        job_id = request.path_params.get("job_id")
+        if job_id is not None and orch.tenant_of(job_id) != account.tenant_id:
+            raise NotFound("We couldn't find that build.")
+        return account.tenant_id
+
+    api = APIRouter(prefix="/api", dependencies=[Depends(tenant)])
+    public = APIRouter(prefix="/api")
+
+    @app.exception_handler(_SignedOut)
+    async def _signed_out(_: Request, e: _SignedOut):
+        return _error(401, "signed_out", "Sign in to continue.")
+
+    @public.get("/health")
+    def health() -> dict[str, str]:
+        return {"status": "ok"}
+
+    @public.get("/session")
+    def session(request: Request) -> dict[str, Any]:
+        account = auth.account(request.cookies.get(COOKIE)) if auth else None
+        if account is None:
+            raise _SignedOut
+        return account.public()
+
+    @public.post("/session")
+    def sign_in(body: SignIn, request: Request) -> Response:
+        try:
+            found: tuple[str, Account] | None = (
+                auth.sign_in(body.email, body.password) if auth else None
+            )
+        except TooManyAttempts:
+            return _error(429, "too_many_attempts", "Too many attempts. Try again in 5 minutes.")
+        if found is None:
+            return _error(401, "wrong_details", "That email and password don't match.")
+        value, account = found
+        https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
+        response = JSONResponse(account.public())
+        response.set_cookie(
+            COOKIE, value, max_age=SESSION_SECONDS, httponly=True, samesite="lax", secure=https
+        )
+        return response
+
+    @public.post("/session/end")
+    def sign_out(request: Request) -> Response:
+        if auth:
+            auth.sign_out(request.cookies.get(COOKIE))
+        response = JSONResponse({"status": "signed_out"})
+        response.delete_cookie(COOKIE)
+        return response
 
     @app.exception_handler(OrchestratorError)
     async def _orch_error(_: Request, e: OrchestratorError):
@@ -89,14 +160,16 @@ def create_app(orch: Orchestrator, ui_dir: Path | None = None) -> FastAPI:
         return _error(500, "internal", "Something went wrong on our side.")
 
     @api.post("/jobs", status_code=201)
-    def create_job(body: CreateJob, tasks: BackgroundTasks) -> dict[str, Any]:
-        job_id = orch.create_job(body.app_name, body.docs_url)
+    def create_job(
+        body: CreateJob, tasks: BackgroundTasks, owner: str | None = Depends(tenant)
+    ) -> dict[str, Any]:
+        job_id = orch.create_job(body.app_name, body.docs_url, owner or DEFAULT_TENANT)
         tasks.add_task(orch.build, job_id)
         return orch.get_job(job_id)
 
     @api.get("/jobs")
-    def list_jobs(limit: int = 50) -> dict[str, Any]:
-        return {"jobs": orch.list_jobs(limit)}
+    def list_jobs(limit: int = 50, owner: str | None = Depends(tenant)) -> dict[str, Any]:
+        return {"jobs": orch.list_jobs(limit, owner)}
 
     @api.get("/jobs/{job_id}")
     def get_job(job_id: str) -> dict[str, Any]:
@@ -148,6 +221,7 @@ def create_app(orch: Orchestrator, ui_dir: Path | None = None) -> FastAPI:
             headers={"Content-Disposition": f'attachment; filename="trace-{job_id}.json"'},
         )
 
+    app.include_router(public)
     app.include_router(api)
     if ui_dir is not None:
         mount_ui(app, ui_dir)
@@ -163,5 +237,7 @@ def app_factory() -> FastAPI:
         docs_client=httpx.Client(timeout=20.0),
         vendor_client=recording_vendor_client,
         data_dir=data_dir,
+        backup_profiles=BACKUP_PROFILES,
+        model_retries=1,
     )
-    return create_app(Orchestrator(conn, deps, TokenStore()), ui_dir=UI_DIR)
+    return create_app(Orchestrator(conn, deps, TokenStore()), ui_dir=UI_DIR, auth=Auth.from_env())

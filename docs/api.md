@@ -58,6 +58,32 @@ Connector run (`run.state`): `STARTED`, `FETCHING`, `VALIDATING`, `PUBLISHED`, `
 
 ## Endpoints
 
+Every `/jobs` route needs a signed-in session cookie and answers `401` `signed_out` without one. A
+job of another customer answers `404`, exactly like a job that does not exist.
+
+### `POST /session`
+
+Sign in. Request: `{ "email": "priya@northwind.example", "password": "..." }`. Response `200`, with
+an `HttpOnly` session cookie:
+
+```json
+{ "name": "Priya Sharma", "email": "priya@northwind.example", "title": "IT admin", "tenant_id": "northwind", "tenant_name": "Northwind" }
+```
+
+`401` `wrong_details`; `429` `too_many_attempts` after 10 wrong tries in 5 minutes.
+
+### `GET /session`
+
+The signed-in account, as above, or `401` `signed_out`.
+
+### `POST /session/end`
+
+Sign out. Response `200`: `{ "status": "signed_out" }`.
+
+### `GET /health`
+
+For the host's health check; needs no session. Response `200`: `{ "status": "ok" }`.
+
 ### `POST /jobs`
 
 Start a build job for an app.
@@ -76,8 +102,8 @@ A plan that fails verification gets one repair model call, which may change only
 mappings the failed checks name. If it still fails, the job is `NEEDS_REVIEW`: nothing was read
 from the vendor and a trace is available.
 
-If an approved (`READY`) connector exists for the same app and the same spec hash, the job reuses
-its plan and code with no model call. It still needs its own token, connection test, plan approval,
+If this customer has an approved (`READY`) connector for the same app and spec hash, or an engineer
+has checked one, the job reuses its plan and code with no model call. It still needs its own token, connection test, plan approval,
 test run and results approval.
 
 ### `GET /jobs`

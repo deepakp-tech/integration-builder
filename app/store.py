@@ -7,6 +7,7 @@ TABLES: dict[str, str] = {
     "jobs": """
         CREATE TABLE IF NOT EXISTS jobs (
             id TEXT PRIMARY KEY,
+            tenant_id TEXT NOT NULL DEFAULT '',
             app_name TEXT NOT NULL,
             docs_url TEXT,
             state TEXT NOT NULL,

@@ -154,3 +154,11 @@ export interface JobDetail {
   approvals: { kind: string; content_hash: string; approved_at: string }[];
   model_usage: { input_tokens: number; output_tokens: number; cost_usd: number };
 }
+
+export interface Account {
+  name: string;
+  email: string;
+  title: string;
+  tenant_id: string;
+  tenant_name: string;
+}

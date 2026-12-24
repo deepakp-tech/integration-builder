@@ -3,7 +3,7 @@ services:
     name: integration-builder
     runtime: docker
     plan: free
-    healthCheckPath: /api/jobs
+    healthCheckPath: /api/health
     envVars:
       - key: MODEL_PROVIDER
         value: gemini
@@ -16,6 +16,10 @@ services:
       - key: FALLBACK_MODEL_NAME
         value: openai/gpt-oss-120b
       - key: GROQ_API_KEY
+        sync: false
+      - key: NORTHWIND_PASSWORD
+        sync: false
+      - key: ALDER_PASSWORD
         sync: false
       - key: DATA_DIR
         value: ./data
