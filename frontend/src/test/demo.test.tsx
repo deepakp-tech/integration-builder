@@ -42,13 +42,13 @@ describe('demo sign-in', () => {
   it('offers the demo accounts above the form when on, with one request', async () => {
     const sent = serve(out(true));
     open();
-    const first = await demoButton('Continue as Priya, IT admin');
+    const first = await demoButton('Priya Sharma, IT admin · Northwind');
     const password = screen.getByLabelText('Password');
     expect(first.compareDocumentPosition(password) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'Continue as Mei, employee' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Mei Lin, Product designer · Northwind' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Try another company' })).toBeInTheDocument();
-    expect(screen.getByText('Demo with invented companies. No password needed.')).toBeInTheDocument();
-    expect(screen.getByText('Or sign in with a password')).toBeInTheDocument();
+    expect(screen.getByText('Demo with invented companies.')).toBeInTheDocument();
+    expect(screen.getByText('or use your email')).toBeInTheDocument();
     expect(sent).toEqual(['GET /session']);
   });
 
@@ -57,12 +57,12 @@ describe('demo sign-in', () => {
     open();
     expect(await screen.findByLabelText('Password')).toBeInTheDocument();
     expect(screen.getAllByRole('button').map((b) => b.textContent)).toEqual(['Sign in']);
-    expect(screen.queryByText('Or sign in with a password')).toBeNull();
+    expect(screen.queryByText('or use your email')).toBeNull();
   });
 
   it.each([
-    ['Continue as Priya, IT admin', 'priya'],
-    ['Continue as Mei, employee', 'mei'],
+    ['Priya Sharma, IT admin · Northwind', 'priya'],
+    ['Mei Lin, Product designer · Northwind', 'mei'],
     ['Try another company', 'tom'],
   ])('%s signs in as %s', async (name, account) => {
     const sent = serve({ ...out(true), ...jobs, 'POST /session/demo': [200, account === 'mei' ? mei : priya] });
@@ -77,9 +77,9 @@ describe('demo sign-in', () => {
   it('says so when the demo cannot be opened', async () => {
     serve(out(true));
     open();
-    await userEvent.click(await demoButton('Continue as Priya, IT admin'));
+    await userEvent.click(await demoButton('Priya Sharma, IT admin · Northwind'));
     expect(await screen.findByRole('alert')).toHaveTextContent('Missing.');
-    expect(screen.getByRole('button', { name: 'Continue as Priya, IT admin' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Priya Sharma, IT admin · Northwind' })).toBeEnabled();
   });
 
   it.each([[true, 'Switch account'], [false, 'Sign out']])('after a reload, demo access %s still reads "%s"', async (on, name) => {
@@ -92,6 +92,59 @@ describe('demo sign-in', () => {
     expect(await screen.findByLabelText('Access key')).toBeInTheDocument();
     expect(screen.getByRole('button', { name })).toBeInTheDocument();
     expect(screen.queryAllByText(NOTE)).toHaveLength(on ? 1 : 0);
+  });
+});
+
+describe('saved accounts', () => {
+  const rows = () => within(screen.getByRole('region', { name: 'Saved accounts' })).getAllByRole('button');
+
+  it('are listed when demo access is on, without taking focus or filling in a password', async () => {
+    serve(out(true));
+    open();
+    await screen.findByRole('region', { name: 'Saved accounts' });
+    expect(rows()).toHaveLength(2);
+    expect(rows()[0]).toHaveAccessibleName('Priya Sharma, IT admin · Northwind');
+    expect(rows()[1]).toHaveAccessibleName('Mei Lin, Product designer · Northwind');
+    expect(screen.getByLabelText('Work email')).not.toHaveFocus();
+    expect(screen.getByLabelText('Password')).toHaveValue('');
+  });
+
+  it('are hidden when it is off', async () => {
+    serve(out(false));
+    open();
+    expect(await screen.findByLabelText('Work email')).toHaveFocus();
+    expect(screen.queryByText('Saved accounts')).toBeNull();
+    expect(screen.queryByText(/Priya|Mei|another company|invented companies\.$/, { selector: 'main *' })).toBeNull();
+  });
+
+  it('opens My usage when Mei is picked', async () => {
+    const sent = serve({ ...out(true), 'POST /session/demo': [200, mei] });
+    open();
+    await userEvent.click(await demoButton('Mei Lin, Product designer · Northwind'));
+    expect(await screen.findByRole('heading', { level: 1, name: 'My usage' })).toBeInTheDocument();
+    expect(sent).toEqual(['GET /session', 'POST /session/demo {"account":"mei"}']);
+  });
+
+  it('shows progress on the picked row and locks every sign-in button', async () => {
+    serve(out(true));
+    open();
+    await screen.findByRole('region', { name: 'Saved accounts' });
+    vi.stubGlobal('fetch', vi.fn(() => new Promise(() => undefined)));
+    await userEvent.click(rows()[1]);
+    expect(rows()[1]).toHaveTextContent('Signing in…');
+    expect(rows()[1]).toHaveAttribute('aria-busy', 'true');
+    expect(rows()[0]).toHaveTextContent('IT admin · Northwind');
+    for (const b of screen.getAllByRole('button')) expect(b).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Sign in' })).toBeInTheDocument();
+  });
+
+  it('leaves the email form working', async () => {
+    const sent = serve({ ...out(true), ...jobs, 'POST /session': [200, priya] });
+    open();
+    await userEvent.type(await screen.findByLabelText('Work email'), priya.email);
+    await userEvent.type(screen.getByLabelText('Password'), 'a-password{Enter}');
+    expect(await screen.findByRole('region', { name: 'Your account' })).toHaveTextContent('Priya Sharma');
+    expect(sent.filter((r) => r.startsWith('POST'))).toEqual([`POST /session {"email":"${priya.email}","password":"a-password"}`]);
   });
 });
 

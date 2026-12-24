@@ -13,12 +13,13 @@ export const signIn = {
     { title: 'You approve twice', body: 'First what we will read, then the results.' },
     { title: 'Kept apart', body: "Other customers can't open your connections or their results." },
   ],
-  demoAccounts: [
-    { account: 'priya', label: 'Continue as Priya, IT admin' },
-    { account: 'mei', label: 'Continue as Mei, employee' },
+  saved: 'Saved accounts',
+  savedAccounts: [
+    { account: 'priya', name: 'Priya Sharma', about: 'IT admin · Northwind' },
+    { account: 'mei', name: 'Mei Lin', about: 'Product designer · Northwind' },
   ],
-  demoNote: 'Demo with invented companies. No password needed.',
-  demoOr: 'Or sign in with a password',
+  orEmail: 'or use your email',
+  demoNote: 'Demo with invented companies.',
   demoOther: { account: 'tom', label: 'Try another company' },
   prototype: 'Prototype with invented companies.',
 };

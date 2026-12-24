@@ -4,7 +4,7 @@
 [![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white)](app/api.py)
 [![React 19 + TS](https://img.shields.io/badge/React%2019-TypeScript%20%2B%20Vite-1F5F8B?logo=react&logoColor=white)](frontend/package.json)
 [![Backend Tests](https://img.shields.io/badge/pytest-541%20passing-2E7D4F)](tests/)
-[![Frontend Tests](https://img.shields.io/badge/vitest-75%20passing-2E7D4F)](frontend/src/test/)
+[![Frontend Tests](https://img.shields.io/badge/vitest-80%20passing-2E7D4F)](frontend/src/test/)
 [![Read-Only Guard](https://img.shields.io/badge/Egress-GET%20%2F%20HEAD%20Only-1A2230)](ce_runtime/egress.py)
 [![Deploy on Render](https://img.shields.io/badge/Deploy-Render%20Docker-46E3B7?logo=render&logoColor=1A2230)](render.yaml)
 
@@ -272,7 +272,7 @@ Every security invariant, contract, and UI rule is verified by automated tests:
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 .venv/bin/pytest -m "not live and not docker"
 
-# Frontend lint, typecheck, unit/copy/route tests (75 passed) & production build
+# Frontend lint, typecheck, unit/copy/route tests (80 passed) & production build
 (cd frontend && npm run lint && npm test && npm run build)
 ```
 
