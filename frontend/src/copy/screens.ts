@@ -43,6 +43,7 @@ export const plan = {
   title: 'Approve the plan',
   heading: (app: string) => `Here's everything we'll read from ${app}`,
   lede: 'Nothing has been read yet. Approve this plan to start a safe test.',
+  byAi: (app: string) => `Written by AI from ${app}'s API documentation, then checked against it.`,
   promise: (app: string) => `We cannot create, change or delete anything in your ${app} account.`,
   promiseRest: 'The safety layer blocks every attempt.',
   tech: 'Technical details for engineers',

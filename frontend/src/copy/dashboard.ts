@@ -135,7 +135,7 @@ export const person = {
   joinedTitle: (first: string, date: string) => `${first} joined on ${date}`,
   joinedNote: "There's only a week of activity so far.",
   bars: { title: 'Days active in each app', note: 'Last 30 days. Hover or focus an app for details.', label: 'Days active in each app' },
-  calendar: { title: 'Activity by day', note: 'Number of apps used each day, last 30 days', label: (name: string) => `Calendar of daily app use for ${name} over the last 30 days`, apps: (n: number) => `${n} apps used`, none: 'None', many: '5 or more apps' },
+  calendar: { title: 'Activity by day', note: 'Number of apps used each day, last 30 days', label: (name: string) => `Calendar of daily app use for ${name} over the last 30 days`, apps: (n: number) => `${n} ${n === 1 ? 'app' : 'apps'} used`, none: 'None', many: '5 or more apps' },
   table: { title: (first: string) => `${first}'s apps`, app: 'Application', access: 'Access', last: 'Last used', status: 'Status', how: 'How we know' },
   footnote: 'Usage shows whether someone used an app on a given day, never what they did in it.',
   status: { none: 'No data yet', unused: 'Not used in 30 days', regular: 'Regular use', occasional: 'Occasional use' },
@@ -217,7 +217,7 @@ export const renewalsPage = {
 
 export const integrationsPage = {
   title: 'Integrations',
-  lede: 'Connections built and tested against your live apps.',
+  lede: 'Connections built and tested with your apps, including sample runs.',
   connect: 'Connect an app',
   loading: 'Loading integrations',
   emptyTitle: 'No integrations yet',
@@ -229,6 +229,7 @@ export const integrationsPage = {
     lastRun: 'Last run',
     actions: 'Links',
   },
+  finished: 'Finished',
   sourceAi: 'AI-generated',
   sourceEngineer: 'Engineer-corrected',
   resultsLink: 'View results',

@@ -86,7 +86,7 @@ export default function Integrations() {
       render: (j) => (
         <div className="flex flex-wrap items-center gap-2">
           {j.sample && <SourceBadge sample />}
-          {!(j.sample && j.state === 'READY') && <Badge tone={TONE[j.state]}>{copy.status[j.state] ?? j.state}</Badge>}
+          <Badge tone={TONE[j.state]}>{j.sample && j.state === 'READY' ? copy.finished : (copy.status[j.state] ?? j.state)}</Badge>
         </div>
       ),
     },

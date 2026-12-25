@@ -185,11 +185,23 @@ export function usesOf(id: string): Use[] {
   });
 }
 
-/** Apps used on each of the last 30 days (oldest first), consistent with days per app. */
+/** Days since an app was last used, from its "Last used" text. */
+const daysAgo = (last: string) => (last === 'Today' ? 0 : last === 'Yesterday' ? 1 : parseInt(last, 10));
+
+/** Which of the last 30 days (0 is the oldest) an app was used on: exactly `days` of them, ending on
+ *  the day it was last used, weekdays before weekends. Someone who just joined has only a week. */
+export function activeDays(use: Use, joinedRecently = false): number[] {
+  if (!use.days) return [];
+  const latest = 29 - daysAgo(use.last);
+  const earliest = joinedRecently ? 23 : 0;
+  const order = (day: number) => (day % 7 >= 5 ? 30 : 0) + ((day * 7 + use.app.name.length) % 30);
+  const others = Array.from({ length: latest - earliest }, (_, k) => earliest + k).sort((a, b) => order(a) - order(b));
+  return [latest, ...others.slice(0, use.days - 1)];
+}
+
+/** Apps used on each of the last 30 days (oldest first), counted from each app's active days. */
 export function calendarOf(uses: Use[], joinedRecently = false): number[] {
-  return Array.from({ length: 30 }, (_, day) => {
-    if (joinedRecently && day < 23) return 0;
-    const weekend = day % 7 >= 5;
-    return uses.filter((u) => u.days && ((day * 7 + u.app.name.length) % 30) < u.days * (weekend ? 0.3 : 1)).length;
-  });
+  const counts = Array<number>(30).fill(0);
+  for (const use of uses) for (const day of activeDays(use, joinedRecently)) counts[day] += 1;
+  return counts;
 }
