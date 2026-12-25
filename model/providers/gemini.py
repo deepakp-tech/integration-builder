@@ -1,6 +1,7 @@
-"""Gemini via the REST API in schema mode (generationConfig.responseJsonSchema).
+"""Gemini via the REST API in JSON mode.
 
-The schema is sent as written ($defs/$ref intact); the adapter validates the output in full.
+The schema is not sent as ``responseJsonSchema``: with it, long answers were often cut off at the
+output limit. The caller's prompt carries the schema and the adapter validates the output in full.
 """
 
 import json
@@ -50,7 +51,6 @@ class GeminiProvider:
     def complete(self, prompt: str, json_schema: dict[str, Any]) -> tuple[Any, int, int]:
         gen_config: dict[str, Any] = {
             "responseMimeType": "application/json",
-            "responseJsonSchema": json_schema,
             "maxOutputTokens": MAX_OUTPUT_TOKENS,
         }
         # Gemini 3 models deprecate explicit temperature=0 and default to heavy thinking that can

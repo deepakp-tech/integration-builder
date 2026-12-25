@@ -45,7 +45,7 @@ export function Tour() {
       role="dialog"
       aria-label={copy.label}
       onKeyDown={(e) => e.key === 'Escape' && finish()}
-      className="enter fixed bottom-6 left-64 z-10 w-tip rounded-lg bg-paper p-4 shadow-lift"
+      className="tour-card enter fixed bottom-6 left-64 z-10 w-tip rounded-lg bg-paper p-4 shadow-lift"
     >
       <p className="small num">{copy.count(step + 1, copy.steps.length)}</p>
       <p className="font-semibold">{s.title}</p>

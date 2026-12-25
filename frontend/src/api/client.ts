@@ -1,6 +1,6 @@
 import { errors } from '../copy/common';
 import type {
-  Approval, ConnectionTest, ExpectedCount, Job, JobDetail, Plan, Results, SafetyDemo, TokenStatus,
+  Account, Approval, ConnectionTest, ExpectedCount, Job, JobDetail, Plan, Results, SafetyDemo, TokenStatus,
 } from './types';
 
 export class ApiError extends Error {
@@ -14,6 +14,13 @@ export class ApiError extends Error {
     this.name = 'ApiError';
   }
 }
+
+/** Called when the server says the session is over (not for a failed sign-in). */
+const listeners = new Set<() => void>();
+export const onSignedOut = (fn: () => void) => {
+  listeners.add(fn);
+  return () => void listeners.delete(fn);
+};
 
 async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown): Promise<T> {
   let response: Response;
@@ -29,6 +36,7 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
   const data = await response.json().catch(() => null);
   if (!response.ok) {
     const e = data?.error;
+    if (e?.code === 'signed_out' && path !== '/session') listeners.forEach((fn) => fn());
     throw new ApiError(response.status, e?.code ?? 'internal', e?.message ?? errors.unknown, e?.details);
   }
   if (data === null) throw new ApiError(response.status, 'internal', errors.unknown);
@@ -38,8 +46,13 @@ async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown):
 const job = (id: string) => `/jobs/${encodeURIComponent(id)}`;
 
 export const api = {
+  session: () => request<Account>('GET', '/session'),
+  signIn: (email: string, password: string) => request<Account>('POST', '/session', { email, password }),
+  demoSignIn: (account: string) => request<Account>('POST', '/session/demo', { account }),
+  signOut: () => request<unknown>('POST', '/session/end', {}),
   createJob: (app_name: string, docs_url: string | null = null) =>
     request<Job>('POST', '/jobs', { app_name, docs_url }),
+  createSampleJob: () => request<Job>('POST', '/jobs', { app_name: 'Calendly', sample: true }),
   listJobs: () => request<{ jobs: Job[] }>('GET', '/jobs').then((r) => r.jobs),
   getJob: (id: string) => request<Job>('GET', job(id)),
   submitToken: (id: string, token: string) =>

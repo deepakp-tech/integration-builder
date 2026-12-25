@@ -5,6 +5,7 @@ import { useCalendly } from '../dashboard/live';
 import { Dashboard } from '../dashboard/SampleBanner';
 import { AppDrawer } from './overview/Drawer';
 import { Savings } from './overview/Savings';
+import { SavingsTotal } from './overview/SavingsTotal';
 
 export default function SavingsPage() {
   const calendly = useCalendly();
@@ -18,6 +19,7 @@ export default function SavingsPage() {
         <h1 className="h1">{copy.title}</h1>
         <p className="lede">{copy.lede}</p>
       </div>
+      <SavingsTotal />
       <Savings calendly={calendly} onReview={(id) => setParams({ app: id, view: 'people' })} />
       {open && <AppDrawer id={open} mode={mode} calendly={calendly} onClose={() => setParams({})} />}
     </Dashboard>

@@ -83,7 +83,7 @@ export const overview = {
   },
   renewals: {
     title: 'Renewals in the next 90 days',
-    note: 'Coloured by how much of each licence is used.',
+    note: 'Colour and shape show how much of each licence is used.',
     empty: 'No renewals in the next 90 days',
     health: { good: 'Well used', fair: 'Partly used', poor: 'Little used' },
     in: (days: number) => `in ${days} days`,
@@ -135,7 +135,7 @@ export const person = {
   joinedTitle: (first: string, date: string) => `${first} joined on ${date}`,
   joinedNote: "There's only a week of activity so far.",
   bars: { title: 'Days active in each app', note: 'Last 30 days. Hover or focus an app for details.', label: 'Days active in each app' },
-  calendar: { title: 'Activity by day', note: 'Number of apps used each day, last 30 days', label: (name: string) => `Calendar of daily app use for ${name} over the last 30 days`, apps: (n: number) => `${n} apps used`, none: 'None', many: '5 or more apps' },
+  calendar: { title: 'Activity by day', note: 'Number of apps used each day, last 30 days', label: (name: string) => `Calendar of daily app use for ${name} over the last 30 days`, apps: (n: number) => `${n} ${n === 1 ? 'app' : 'apps'} used`, none: 'None', many: '5 or more apps' },
   table: { title: (first: string) => `${first}'s apps`, app: 'Application', access: 'Access', last: 'Last used', status: 'Status', how: 'How we know' },
   footnote: 'Usage shows whether someone used an app on a given day, never what they did in it.',
   status: { none: 'No data yet', unused: 'Not used in 30 days', regular: 'Regular use', occasional: 'Occasional use' },
@@ -144,6 +144,14 @@ export const person = {
     known: (app: string, days: number, last: string, how: string) => `${app}: active on ${days} of the last 30 days. Last used ${last.toLowerCase()}. ${how}.`,
   },
   calendlyLive: 'Per-person use not available yet',
+};
+
+/** An employee's own page. */
+export const myUsage = {
+  title: 'My usage',
+  meta: (name: string, title: string, team: string, email: string) => `${name}. ${title}, ${team} team. ${email}`,
+  apps: 'My apps',
+  none: "We don't have any usage to show for you yet",
 };
 
 export const toast = {
@@ -174,17 +182,33 @@ export const palette = {
 export const savingsPage = {
   title: 'Savings',
   lede: 'Unused licences and potential monthly savings across your apps.',
+  total: {
+    label: 'Potential savings',
+    monthly: 'Potential monthly savings',
+    note: 'An estimate at sample prices. Calendly not included.',
+    yearly: 'Potential yearly savings',
+    yearlyNote: 'The monthly figure times 12.',
+    seats: 'Unused licences',
+    seatsNote: 'Not used in 30+ days.',
+  },
 };
 
 export const renewalsPage = {
   title: 'Renewals',
   lede: 'Upcoming contract renewals in the next 90 days, paired with current seat use.',
   tableTitle: 'Upcoming renewals',
+  value: {
+    label: 'Yearly value renewing in the next 90 days',
+    note: (apps: number) => `${apps} ${apps === 1 ? 'app' : 'apps'}: seats times sample price times 12. Calendly not included.`,
+    missing: (apps: number) => `${apps} more not counted, because the seats or price aren't known.`,
+  },
+  notKnown: 'Not known',
   columns: {
     app: 'Application',
     date: 'Renewal date',
     days: 'Time left',
     usage: 'Active / seats',
+    value: 'Yearly value (estimate)',
     health: 'Usage level',
     action: 'Action',
   },
@@ -193,7 +217,7 @@ export const renewalsPage = {
 
 export const integrationsPage = {
   title: 'Integrations',
-  lede: 'Connections built and tested against your live apps.',
+  lede: 'Connections built and tested with your apps, including sample runs.',
   connect: 'Connect an app',
   loading: 'Loading integrations',
   emptyTitle: 'No integrations yet',
@@ -205,6 +229,7 @@ export const integrationsPage = {
     lastRun: 'Last run',
     actions: 'Links',
   },
+  finished: 'Finished',
   sourceAi: 'AI-generated',
   sourceEngineer: 'Engineer-corrected',
   resultsLink: 'View results',

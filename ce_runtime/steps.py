@@ -69,6 +69,15 @@ def fallback_targets(profile: dict[str, Any]) -> dict[str, str]:
     return out
 
 
+def spare_mappings(profile: dict[str, Any], model: str) -> set[str]:
+    """Fallback steps whose own ``model`` mappings must be ignored, because the step they stand in
+    for is mapped too. That step's mappings already cover whichever of the two was read, so using
+    both would count the same records twice."""
+    mapped = {r["step"] for r in profile["mappings"].get(model, [])}
+    owners = fallback_targets(profile)
+    return {step for step in mapped if owners.get(step) in mapped}
+
+
 def default_window(clock: Callable[[], float]) -> tuple[str, str]:
     end = datetime.fromtimestamp(clock(), UTC).replace(microsecond=0)
     return (end - timedelta(days=30)).strftime(_ISO), end.strftime(_ISO)

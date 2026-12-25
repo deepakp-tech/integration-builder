@@ -22,7 +22,7 @@ import time
 import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
@@ -32,29 +32,38 @@ from app.approvals import count_check, parse_expected, record_approval, valid_ap
 from app.connection import check_token, connection_profile
 from app.hold import hold_reasons
 from app.people import invitation_steps, member_steps
+from app.plan_gaps import plan_gaps
 from app.progress import watch_reads
+from app.sample_calendly import SAMPLE_KEY, sample_vendor_client
 from app.states import TERMINAL, JobState, check_transition
 from app.tokens import InvalidTokenFormat, TokenStore
 from builder.discover import APPS_FILE, NEEDS_SPEC_MESSAGE, NeedsSpec, discover
-from builder.extract import Extraction, ExtractionError, extract, repair
+from builder.extract import Extraction, ExtractionError, InvalidPlan, extract, repair
 from builder.render import RenderError, connector_hash, render
 from builder.retrieve import RetrievalError, retrieve
 from builder.shapes import build_shapes
 from builder.spec_index import SpecError, SpecIndex
+from builder.verify import verify
 from ce_runtime.client import Client
 from ce_runtime.egress import EgressBlocked, EgressTransport
 from ce_runtime.jsonpath import find
-from ce_runtime.steps import fallback_targets
+from ce_runtime.steps import fallback_targets, spare_mappings
 from ce_runtime.transforms import TransformError, apply
 from harness.assertions import JobOutcome, run_job
 from harness.record import Pseudonymizer, with_page_size
 from harness.suite import run_fault_suite
+from model.adapter import ProviderError
 from schema import Coverage, EntityResult, TokenRole, stable_id
 
 log = logging.getLogger("app.orchestrator")
 S = JobState
 CONNECTOR_VERSION = "v1"
 SEEDED = "connector_seeded"  # a record holding a seeded connector, not a build
+DEFAULT_TENANT = "default"
+HAND_CHECKED = "engineer-corrected"
+BACKUP_PROFILES = {
+    "calendly": Path(__file__).resolve().parents[1] / "tests" / "fixtures" / "calendly_profile.json"
+}
 MAX_CONNECTION_TESTS = 5  # per job; connection tests don't count toward the step budget
 HELD_FAULT_MESSAGE = (
     "One of our safety tests failed, so an engineer will check this before it goes live."
@@ -101,6 +110,10 @@ class CountMismatch(OrchestratorError):
     status, code = 422, "count_mismatch"
 
 
+class SampleTakesNoKey(OrchestratorError):
+    status, code = 409, "sample_run"
+
+
 class TooManyConnectionTests(OrchestratorError):
     status, code = 429, "too_many_connection_tests"
 
@@ -141,6 +154,10 @@ class Deps:
     rng: Any = None
     max_steps: int = 20
     max_cost_usd: float = 1.50
+    # Hand-checked profiles by app id, used only when the model can't give a usable plan.
+    backup_profiles: dict[str, Path] = field(default_factory=dict)
+    # Extra tries, shared by a failing provider and a plan that fails the profile checks.
+    model_retries: int = 0
 
 
 # --- plain-language copy -----------------------------------------------------------------
@@ -173,6 +190,7 @@ STATE_COPY: dict[JobState, tuple[str, str]] = {
         "A CloudEagle engineer will review it.",
     ),
 }
+SAMPLE_READY = "Your {app} sample run is finished."
 FAIL_COPY = {
     "budget_exceeded:cost": "This build used more than its $1.50 limit, so we stopped it.",
     "budget_exceeded:steps": "This build took more steps than allowed, so we stopped it.",
@@ -187,6 +205,7 @@ LABELS = {
     "verifying": "Checking the plan against the API description",
     "repairing": "Fixing the parts of the plan that didn't pass",
     "reusing": "Using the approved {display} connector",
+    "backup": "Using a {display} connector we checked by hand earlier",
     "rendering": "Preparing the connector",
     "connection_test": "Checking the token with {app}",
     "testing": "Running a small test against {app}",
@@ -213,6 +232,13 @@ def _display_name(app_name: str) -> str:
     return apps.get(app_name.strip().lower(), {}).get("name", app_name)
 
 
+def _backup_notice(app_name: str) -> str:
+    return (
+        "Our AI service couldn't write a complete plan just now, so this uses a"
+        f" {_display_name(app_name)} connector we checked by hand earlier"
+    )
+
+
 def _reuse_notice(app_name: str) -> str:
     return LABELS["reusing"].format(display=_display_name(app_name))
 
@@ -222,6 +248,7 @@ def _usage_summary(profile: dict[str, Any], out: JobOutcome) -> dict[str, Any]:
     assert out.mapped is not None
     rows = out.mapped.usage
     steps = {r["step"] for r in profile["mappings"].get("UsageMetric", [])}
+    steps -= spare_mappings(profile, "UsageMetric")
     owners = fallback_targets(profile)
     readable = bool(steps)
     for step in steps:
@@ -328,6 +355,18 @@ class Orchestrator:
     def _config(self, job_id: str) -> dict[str, Any] | None:
         raw = self._row(job_id)["config_json"]
         return json.loads(raw) if raw else None
+
+    def _token(self, row: sqlite3.Row) -> str | None:
+        """The job's key. A sample job's isn't a secret, so a restart just puts it back."""
+        token = self.tokens.get(row["id"])
+        if token is None and row["sample"]:
+            token = SAMPLE_KEY
+            self.tokens.put(row["id"], token)
+        return token
+
+    def _vendor_client(self, row: sqlite3.Row) -> VendorClientFactory:
+        """Chosen by the job's stored flag, never by what its key looks like."""
+        return sample_vendor_client if row["sample"] else self.deps.vendor_client
 
     def _job_dir(self, job_id: str) -> Path:
         return self.deps.data_dir / "jobs" / job_id
@@ -455,6 +494,7 @@ class Orchestrator:
         row = self._row(job_id)
         trace = {
             "job_id": job_id,
+            "sample": bool(row["sample"]),
             "state": row["state"],
             "reason": row["state_reason"],
             "steps": self._steps(job_id),
@@ -470,17 +510,38 @@ class Orchestrator:
     # --- public: build -------------------------------------------------------------------
 
     @_locked
-    def create_job(self, app_name: str, docs_url: str | None) -> str:
+    def create_job(
+        self,
+        app_name: str,
+        docs_url: str | None,
+        tenant_id: str = DEFAULT_TENANT,
+        sample: bool = False,
+    ) -> str:
+        """A ``sample`` job is always for Calendly, whatever else was asked for."""
+        if sample:
+            app_name, docs_url = "Calendly", None
         if not app_name or not app_name.strip():
             raise BadRequest("Name the app to connect.")
         job_id = "job_" + uuid.uuid4().hex[:12]
         msg, nxt = STATE_COPY[S.NEW]
         with self.conn:
             self.conn.execute(
-                "INSERT INTO jobs (id, app_name, docs_url, state, message, next_step)"
-                " VALUES (?, ?, ?, ?, ?, ?)",
-                (job_id, app_name.strip(), docs_url, S.NEW.value, msg.format(app=app_name), nxt),
+                "INSERT INTO jobs (id, tenant_id, app_name, docs_url, state, message, next_step,"
+                " sample, token_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    job_id,
+                    tenant_id,
+                    app_name.strip(),
+                    docs_url,
+                    S.NEW.value,
+                    msg.format(app=app_name),
+                    nxt,
+                    int(sample),
+                    "connected" if sample else "missing",
+                ),
             )
+        if sample:
+            self.tokens.put(job_id, SAMPLE_KEY)
         self._transition(job_id, S.INGESTING)
         return job_id
 
@@ -501,15 +562,28 @@ class Orchestrator:
                 return
             self._update(job_id, spec_hash=found.sha256)
             self._transition(job_id, S.PROFILING)
-            connector = self._approved_connector(_app_id(row["app_name"]), found.sha256)
+            connector = (
+                None  # a sample run always shows the AI step
+                if row["sample"]
+                else self._approved_connector(
+                    _app_id(row["app_name"]), found.sha256, row["tenant_id"]
+                )
+            )
             if connector is not None:
                 self._reuse(job_id, connector)
                 return
-            with self._step(job_id, "profiling") as d:
-                index = SpecIndex(found.spec)
-                shapes = build_shapes(retrieve(index))
-                extraction = extract(shapes, index)
-                self._spend(job_id, extraction, d)
+            index = SpecIndex(found.spec)
+            try:
+                with self._step(job_id, "profiling") as d:
+                    shapes = build_shapes(retrieve(index))
+                    extraction = self._extract(shapes, index)
+                    self._spend(job_id, extraction, d)
+                    if gaps := plan_gaps(extraction.profile, shapes["base_url"]):
+                        raise ExtractionError("unusable plan: " + "; ".join(gaps))
+            except ExtractionError as e:
+                if not self._use_backup(job_id, index, str(e)):
+                    raise
+                return
             self._transition(job_id, S.VERIFYING)
             failed = self._verify_step(job_id, extraction)
             repair_note: dict[str, Any] | None = None
@@ -530,7 +604,8 @@ class Orchestrator:
                     failed = self._verify_step(job_id, extraction)
             ver = extraction.verification
             if failed or ver is None or not ver.verified:
-                self._needs_review(job_id, extraction.profile, failed, repair_note)
+                if not self._use_backup(job_id, index, "the plan didn't pass our checks"):
+                    self._needs_review(job_id, extraction.profile, failed, repair_note)
                 return
             with self._step(job_id, "rendering"):
                 rendered = render(extraction.profile)
@@ -545,6 +620,44 @@ class Orchestrator:
             self._fail(job_id, "budget_exceeded", {"budget": e.budget, **e.details})
         except (ExtractionError, RetrievalError, SpecError, RenderError) as e:
             self._fail(job_id, "profiling_failed", {"error": type(e).__name__, "message": str(e)})
+
+    def _extract(self, shapes: dict[str, Any], index: SpecIndex) -> Extraction:
+        for attempt in range(self.deps.model_retries + 1):
+            try:
+                return extract(shapes, index)
+            except ExtractionError as e:
+                busy = isinstance(e.__cause__, ProviderError)
+                if not (busy or isinstance(e, InvalidPlan)) or attempt == self.deps.model_retries:
+                    raise
+                reason = "provider" if busy else "invalid_plan"
+                log.warning(json.dumps({"event": "model_retry", "reason": reason}))
+                if busy:
+                    self.deps.sleep(3.0)
+        raise AssertionError("unreachable")
+
+    def _use_backup(self, job_id: str, index: SpecIndex, why: str) -> bool:
+        """Plan the job from the app's hand-checked profile, if it has one that still matches the
+        spec. The job shows where its plan came from and needs both approvals as usual."""
+        path = self.deps.backup_profiles.get(_app_id(self._row(job_id)["app_name"]))
+        if path is None or not path.exists():
+            return False
+        profile = json.loads(path.read_text())
+        if not verify(profile, index).verified:
+            return False
+        rendered = render(profile)
+        with self._step(job_id, "backup") as d:
+            d["model_error"] = why
+        if self._row(job_id)["state"] == S.PROFILING:
+            self._transition(job_id, S.VERIFYING)
+        self._update(
+            job_id,
+            config_json=json.dumps(profile),
+            code=rendered.code,
+            content_hash="sha256:" + rendered.hash,
+            source=HAND_CHECKED,
+        )
+        self._transition(job_id, S.AWAITING_PLAN_APPROVAL)
+        return True
 
     def _spend(self, job_id: str, extraction: Extraction, detail: dict[str, Any]) -> None:
         u = extraction.usage
@@ -591,13 +704,18 @@ class Orchestrator:
         self._write_trace(job_id)
 
     @_locked
-    def _approved_connector(self, app_id: str, spec_hash: str) -> sqlite3.Row | None:
-        """The newest connector of this app and spec whose job reached READY, if intact."""
+    def _approved_connector(
+        self, app_id: str, spec_hash: str, tenant_id: str
+    ) -> sqlite3.Row | None:
+        """The newest READY connector of this app and spec, if intact: this customer's own, or one
+        an engineer checked. One customer's approval never decides what another customer runs, and
+        a sample run's connector is never reused."""
         rows = self.conn.execute(
             "SELECT c.config_json, c.content_hash, c.source, j.code FROM connectors c"
             " JOIN jobs j ON j.id = c.job_id"
-            " WHERE c.app_id = ? AND c.spec_hash = ? AND j.state = ? ORDER BY c.id DESC",
-            (app_id, spec_hash, S.READY.value),
+            " WHERE c.app_id = ? AND c.spec_hash = ? AND j.state = ?"
+            " AND j.sample = 0 AND (j.tenant_id = ? OR c.source = ?) ORDER BY c.id DESC",
+            (app_id, spec_hash, S.READY.value, tenant_id, HAND_CHECKED),
         ).fetchall()
         for r in rows:
             digest = "sha256:" + connector_hash(json.loads(r["config_json"]), r["code"])
@@ -681,11 +799,17 @@ class Orchestrator:
         if not caps["has_last_active"]:
             limits.append(f"{app} doesn't say when someone was last active.")
         labels = [e["label"].lower() for e in entities]
+        names = {s["name"] for s in self._steps(job_id)}
+        notice = (
+            _backup_notice(app)
+            if "backup" in names
+            else _reuse_notice(app)
+            if "reusing" in names
+            else None
+        )
         return {
             "content_hash": row["content_hash"],
-            "notice": _reuse_notice(app)
-            if any(s["name"] == "reusing" for s in self._steps(job_id))
-            else None,
+            "notice": notice,
             "summary": f"Read your {app} {_join(labels)}. Nothing will be changed in {app}.",
             "entities": entities,
             "capabilities": caps,
@@ -746,7 +870,7 @@ class Orchestrator:
                 " we've stopped further tests. Continue to the plan: the test run checks the"
                 " token again."
             )
-        token = self.tokens.get(job_id)
+        token = self._token(row)
         profile = connection_profile(_app_id(app), row["docs_url"])
         if token is None:
             return {
@@ -765,7 +889,7 @@ class Orchestrator:
                 "technical": None,
             }
         with self._step(job_id, "connection_test") as d:
-            client = self.deps.vendor_client(
+            client = self._vendor_client(row)(
                 profile["base_url"], token, self._job_dir(job_id) / "connection_test"
             )
             del token
@@ -854,6 +978,11 @@ class Orchestrator:
         hands it to a background thread)."""
         with self._db:
             row = self._row(job_id)
+            if row["sample"]:  # refused before anything else, so a real key is never kept
+                raise SampleTakesNoKey(
+                    "This is a sample run, so it doesn't need a key and we haven't kept the one"
+                    " you sent. To use your own account, start a real connection."
+                )
             try:
                 self.tokens.validate(token)
             except InvalidTokenFormat:
@@ -883,7 +1012,7 @@ class Orchestrator:
             raise HashMismatch(
                 "The connector changed after you approved it. Please review it again."
             )
-        token = self.tokens.get(job_id)
+        token = self._token(row)
         if token is None:
             self._update(job_id, token_status="missing")
             self._transition(job_id, S.PAUSED_AUTH, message="We need a token to run the test.")
@@ -893,7 +1022,7 @@ class Orchestrator:
         app_id = _app_id(row["app_name"])
         try:
             with self._step(job_id, "testing") as d:
-                client = self.deps.vendor_client(profile["base_url"], token, self._job_dir(job_id))
+                client = self._vendor_client(row)(profile["base_url"], token, self._job_dir(job_id))
                 del token
                 _tag(client, "test_run")
                 self._update(job_id, reads_json=None, faults_json=None)
@@ -909,7 +1038,7 @@ class Orchestrator:
                     clock=self.deps.clock,
                     sleep=self.deps.sleep,
                     rng=self.deps.rng,
-                    tenant_id="default",
+                    tenant_id=row["tenant_id"],
                     app_id=app_id,
                     connector_version=CONNECTOR_VERSION,
                 )
@@ -1210,7 +1339,7 @@ class Orchestrator:
                 "count_check": check,
                 "job_state": S.FAILED.value,
             }
-        self._transition(job_id, S.READY)
+        self._transition(job_id, S.READY, message=SAMPLE_READY if row["sample"] else None)
         return {
             "approval_id": f"apr_{approval}",
             "kind": "results",
@@ -1224,7 +1353,8 @@ class Orchestrator:
         dataset = json.loads((self._job_dir(job_id) / "dataset.json").read_text())
         out = self.deps.data_dir / "published" / f"{job_id}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps({**dataset, "content_hash": content_hash}, indent=2) + "\n")
+        published = {**dataset, "sample": bool(row["sample"]), "content_hash": content_hash}
+        out.write_text(json.dumps(published, indent=2) + "\n")
         code_path = self._job_dir(job_id) / "connector.py"
         code_path.write_text(row["code"])
         with self.conn:
@@ -1256,6 +1386,7 @@ class Orchestrator:
         return {
             "id": r["id"],
             "app_name": r["app_name"],
+            "sample": bool(r["sample"]),
             "docs_url": r["docs_url"],
             "state": r["state"],
             "message": r["message"],
@@ -1273,11 +1404,16 @@ class Orchestrator:
         }
 
     @_locked
-    def list_jobs(self, limit: int = 50) -> list[dict[str, Any]]:
+    def tenant_of(self, job_id: str) -> str:
+        return self._row(job_id)["tenant_id"]
+
+    @_locked
+    def list_jobs(self, limit: int = 50, tenant_id: str | None = None) -> list[dict[str, Any]]:
+        """Newest first; ``tenant_id=None`` lists every customer's (no API route does that)."""
         rows = self.conn.execute(
-            "SELECT id FROM jobs WHERE state_reason IS NOT ?"
+            "SELECT id FROM jobs WHERE state_reason IS NOT ? AND (? IS NULL OR tenant_id = ?)"
             " ORDER BY created_at DESC, rowid DESC LIMIT ?",
-            (SEEDED, limit),
+            (SEEDED, tenant_id, tenant_id, limit),
         ).fetchall()
         return [self.get_job(r["id"]) for r in rows]
 

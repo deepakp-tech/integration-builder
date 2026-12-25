@@ -2,6 +2,8 @@
  *  Nothing here is about Calendly's numbers: Calendly comes from a live job or shows nothing.
  *  The connect flow must never import this file. */
 
+import { sized } from './workspace';
+
 export type Group = 'healthy' | 'attention' | 'setup' | 'engineer';
 export type Department = 'Design' | 'Sales' | 'Engineering' | 'Finance' | 'Marketing' | 'Support';
 export const DEPARTMENTS: Department[] = ['Design', 'Sales', 'Engineering', 'Finance', 'Marketing', 'Support'];
@@ -28,7 +30,7 @@ const B = 'Built-in connection';
 const A = 'Built with AI';
 
 function on(id: string, name: string, people: number, active: number, price: number, renewsIn: number | null, teams: Department[], extra: Partial<SampleApp> = {}): SampleApp {
-  return { id, name, kind: B, group: 'healthy', state: 'Healthy', tone: 'ok', updated: '2 hours ago', people, active, estimated: false, price, renewsIn, teams, ...extra };
+  return { id, name, kind: B, group: 'healthy', state: 'Healthy', tone: 'ok', updated: '2 hours ago', people: sized(people), active: sized(active), estimated: false, price, renewsIn, teams, ...extra };
 }
 function off(id: string, name: string, teams: Department[], engineer = false): SampleApp {
   return { id, name, kind: 'Not connected', group: engineer ? 'engineer' : 'setup', state: engineer ? 'With an engineer' : 'Needs setup', tone: 'idle', updated: engineer ? 'Sent 2 days ago' : 'Never', people: null, active: null, estimated: false, price: 0, renewsIn: null, teams };
@@ -61,8 +63,8 @@ export const APPS: SampleApp[] = [
 ];
 
 export const WEEKS = ['Sep 29', 'Oct 6', 'Oct 13', 'Oct 20', 'Oct 27', 'Nov 3', 'Nov 10', 'Nov 17', 'Nov 24', 'Dec 1', 'Dec 8', 'Dec 15'];
-export const WEEKLY_ACTIVE = [1012, 1030, 1041, 1038, 1065, 1079, 1092, 1088, 1110, 1124, 1131, 1146];
-export const WITH_ACCESS = 1284;
+export const WEEKLY_ACTIVE = [1012, 1030, 1041, 1038, 1065, 1079, 1092, 1088, 1110, 1124, 1131, 1146].map(sized);
+export const WITH_ACCESS = sized(1284);
 
 /** A gently rising 12-week series ending at the app's current active count. */
 export const appTrend = (app: SampleApp) =>
@@ -80,6 +82,17 @@ export function licences(app: SampleApp) {
 }
 
 export const unusedSeats = (app: SampleApp) => (app.people === null ? 0 : app.people - app.active!);
+
+/** Unused seats and what they cost a month, over all sample apps. The one place this is worked out:
+ *  the dashboard and the Savings page both show it. Calendly is not in `APPS`, so never counted. */
+export const savingsTotal = () => ({
+  seats: APPS.reduce((n, a) => n + unusedSeats(a), 0),
+  monthly: APPS.reduce((n, a) => n + unusedSeats(a) * a.price, 0),
+});
+/** What a year of an app costs at its sample price; null when its seats or price aren't known. */
+export const yearlyValue = (app: SampleApp) => (app.people === null || !app.price ? null : app.people * app.price * 12);
+/** Whole dollars, as every money figure here is shown. */
+export const usd = (n: number) => `$${n.toLocaleString('en-US')}`;
 
 // --- people -----------------------------------------------------------------------------
 
@@ -172,11 +185,23 @@ export function usesOf(id: string): Use[] {
   });
 }
 
-/** Apps used on each of the last 30 days (oldest first), consistent with days per app. */
+/** Days since an app was last used, from its "Last used" text. */
+const daysAgo = (last: string) => (last === 'Today' ? 0 : last === 'Yesterday' ? 1 : parseInt(last, 10));
+
+/** Which of the last 30 days (0 is the oldest) an app was used on: exactly `days` of them, ending on
+ *  the day it was last used, weekdays before weekends. Someone who just joined has only a week. */
+export function activeDays(use: Use, joinedRecently = false): number[] {
+  if (!use.days) return [];
+  const latest = 29 - daysAgo(use.last);
+  const earliest = joinedRecently ? 23 : 0;
+  const order = (day: number) => (day % 7 >= 5 ? 30 : 0) + ((day * 7 + use.app.name.length) % 30);
+  const others = Array.from({ length: latest - earliest }, (_, k) => earliest + k).sort((a, b) => order(a) - order(b));
+  return [latest, ...others.slice(0, use.days - 1)];
+}
+
+/** Apps used on each of the last 30 days (oldest first), counted from each app's active days. */
 export function calendarOf(uses: Use[], joinedRecently = false): number[] {
-  return Array.from({ length: 30 }, (_, day) => {
-    if (joinedRecently && day < 23) return 0;
-    const weekend = day % 7 >= 5;
-    return uses.filter((u) => u.days && ((day * 7 + u.app.name.length) % 30) < u.days * (weekend ? 0.3 : 1)).length;
-  });
+  const counts = Array<number>(30).fill(0);
+  for (const use of uses) for (const day of activeDays(use, joinedRecently)) counts[day] += 1;
+  return counts;
 }

@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 
 import { api, ApiError } from '../api/client';
 import { useDelayedSend, useJob, useLoad } from '../api/hooks';
+import type { JobStep } from '../api/types';
 import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
 import { Button, buttonClass } from '../components/Button';
@@ -15,6 +16,12 @@ import { errors } from '../copy/common';
 import { toast } from '../copy/dashboard';
 import { plan as copy, progress } from '../copy/screens';
 import { appName, Dropped, EscalationBanner, JobStop, keyNoteFor, memory, TechnicalLink } from './shared';
+
+/** The AI's own plan passed the check. A backup plan also follows an AI step, so rule that out first. */
+function writtenByAi(steps: JobStep[]): boolean {
+  const done = (name: string) => steps.some((s) => s.name === name && s.status === 'done');
+  return !steps.some((s) => s.name === 'backup' || s.name === 'reusing') && done('profiling') && done('verifying');
+}
 
 export default function Plan() {
   const { id = '' } = useParams();
@@ -57,7 +64,7 @@ export default function Plan() {
   const progressPath = `/jobs/${encodeURIComponent(id)}/progress`;
   return (
     <div className="flex flex-col gap-6">
-      <FlowHeader stage="plan" title={copy.title} app={app} keyNote={keyNoteFor(job)} />
+      <FlowHeader stage="plan" title={copy.title} app={app} keyNote={keyNoteFor(job)} sample={job?.sample} />
       {jobError && (jobError.status === 404 ? <Banner tone="risk" title={jobError.message} /> : <Dropped onReconnect={refresh} />)}
       {!data && job && <JobStop job={job} onResumed={refresh} />}
       {!data && job && plan.error && ['NEW', 'INGESTING', 'PROFILING', 'VERIFYING'].includes(job.state) && (
@@ -72,6 +79,7 @@ export default function Plan() {
         <section className="raised max-w-plan p-7" aria-labelledby="plan-h">
           <h2 id="plan-h" className="h2">{copy.heading(app)}</h2>
           <p className="lede mt-1">{copy.lede}</p>
+          {job && writtenByAi(job.steps) && <p className="small mt-1">{copy.byAi(app)}</p>}
           {data.notice && <div className="mt-4"><Banner tone="info" title={data.notice} /></div>}
           <ul className="my-5 border-t border-line-2">
             {data.entities.map((e) => (

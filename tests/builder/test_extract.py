@@ -9,6 +9,7 @@ import pytest
 
 from builder import extract as ex
 from builder.profile import SCHEMA_PATH, validate_profile
+from model.adapter import Usage
 from model.providers.fake import FakeProvider, prompt_hash
 
 from .conftest import RECORDINGS
@@ -213,3 +214,16 @@ def test_extract_schema_repair_stops_after_max_retries(
     pattern = r"after 2 repair attempts.*'source'.*mappings\.User\.0"
     with pytest.raises(ex.ExtractionError, match=pattern):
         ex.extract(calendly_shapes, calendly_index)
+
+
+def test_a_plan_never_sets_whose_data_this_is(expected_profile, monkeypatch):
+    plan = copy.deepcopy(expected_profile)
+    for target in ("app_id", "tenant_id"):
+        row = {"step": "members", "target": target, "source": "$.organization"}
+        plan["mappings"]["User"].insert(0, {**row, "transform": "stable_id", "reason": "x"})
+    usage = Usage(
+        provider="p", model="m", input_tokens=1, output_tokens=1, cost_usd=0, latency_ms=1
+    )
+    monkeypatch.setattr(ex, "complete_structured", lambda *a, **k: (plan, usage))
+    profile, _ = ex._call("prompt")
+    assert profile == expected_profile

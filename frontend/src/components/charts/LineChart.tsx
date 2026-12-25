@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useId, useState } from 'react';
 
 interface Props {
   label: string;
@@ -15,11 +15,13 @@ const [left, right, top, bottom] = [44, 628, 12, 192];
 /** Weekly values with a detail on hover or focus, and the same numbers as a hidden table. */
 export function LineChart({ label, values, names, describe, reference }: Props) {
   const [hi, setHi] = useState<number | null>(null);
+  const fill = useId();
   const all = reference ? [...values, reference.value] : values;
   const min = Math.floor(Math.min(...all) * 0.9);
   const max = Math.ceil(Math.max(...all) * 1.02) || 1;
   const x = (i: number) => left + (i * (right - left)) / Math.max(1, values.length - 1);
   const y = (v: number) => bottom - ((v - min) / (max - min || 1)) * (bottom - top);
+  const line = values.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join(' ');
   const ticks = [0, 1, 2, 3].map((t) => Math.round(min + ((max - min) * t) / 3));
   return (
     <div className="relative">
@@ -36,7 +38,14 @@ export function LineChart({ label, values, names, describe, reference }: Props) 
             <text x={right} y={y(reference.value) - 6} textAnchor="end" className="fill-ink-2 text-xs">{reference.label}</text>
           </g>
         )}
-        <path d={values.map((v, i) => `${i ? 'L' : 'M'}${x(i)} ${y(v)}`).join(' ')} fill="none" className="stroke-harbor" strokeWidth="2" strokeLinejoin="round" />
+        <defs>
+          <linearGradient id={fill} x1="0" y1="0" x2="0" y2="1">
+            <stop stopColor="var(--harbor)" stopOpacity="0.3" />
+            <stop offset="1" stopColor="var(--harbor)" stopOpacity="0" />
+          </linearGradient>
+        </defs>
+        {values.length > 1 && <path d={`${line} L${right} ${bottom} L${left} ${bottom} Z`} fill={`url(#${fill})`} />}
+        <path d={line} fill="none" className="stroke-harbor" strokeWidth="2" strokeLinejoin="round" />
         {values.map((v, i) => (
           <circle
             key={i}
@@ -46,7 +55,7 @@ export function LineChart({ label, values, names, describe, reference }: Props) 
             tabIndex={0}
             role="img"
             aria-label={describe(i)}
-            className="fill-harbor stroke-paper outline-none focus:stroke-harbor-soft"
+            className="fill-harbor stroke-paper outline-none focus:stroke-ink"
             strokeWidth="2"
             onMouseEnter={() => setHi(i)}
             onMouseLeave={() => setHi(null)}

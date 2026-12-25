@@ -1,14 +1,16 @@
 import { useSearchParams } from 'react-router-dom';
 
+import { AppTile } from '../components/AppTile';
 import { Badge } from '../components/Badge';
 import { Button } from '../components/Button';
 import { DataTable, type Column } from '../components/DataTable';
 import { overview, renewalsPage as copy } from '../copy/dashboard';
 import { useCalendly } from '../dashboard/live';
 import { Dashboard } from '../dashboard/SampleBanner';
-import type { SampleApp } from '../sample/portfolio';
+import { usd, yearlyValue, type SampleApp } from '../sample/portfolio';
 import { AppDrawer } from './overview/Drawer';
 import { renewalDate, renewalHealth, Renewals, upcomingRenewals } from './overview/Renewals';
+import { RenewalValue } from './overview/RenewalValue';
 
 const TONE = { good: 'ok', fair: 'warn', poor: 'risk' } as const;
 
@@ -25,7 +27,7 @@ export default function RenewalsPage() {
       header: copy.columns.app,
       render: (a) => (
         <div className="flex items-center gap-3">
-          <span className="tile" aria-hidden="true">{a.name[0].toUpperCase()}</span>
+          <AppTile name={a.name} />
           <div className="flex items-center gap-2 font-semibold">
             {a.name} <Badge tone="idle">{overview.live.sample}</Badge>
           </div>
@@ -39,6 +41,15 @@ export default function RenewalsPage() {
       header: copy.columns.usage,
       numeric: true,
       render: (a) => (a.people !== null && a.active !== null ? `${a.active} / ${a.people}` : overview.apps.noData),
+    },
+    {
+      key: 'value',
+      header: copy.columns.value,
+      numeric: true,
+      render: (a) => {
+        const value = yearlyValue(a);
+        return value === null ? copy.notKnown : usd(value);
+      },
     },
     {
       key: 'health',
@@ -65,6 +76,7 @@ export default function RenewalsPage() {
         <h1 className="h1">{copy.title}</h1>
         <p className="lede">{copy.lede}</p>
       </div>
+      <RenewalValue apps={rows} />
       <Renewals onOpen={(id) => setParams({ app: id })} />
       <section aria-labelledby="upcoming-renewals-h" className="panel px-6 pb-4 pt-5">
         <h2 id="upcoming-renewals-h" className="h2 mb-3">{copy.tableTitle}</h2>

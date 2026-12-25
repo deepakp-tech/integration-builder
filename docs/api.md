@@ -44,6 +44,7 @@ Connector run (`run.state`): `STARTED`, `FETCHING`, `VALIDATING`, `PUBLISHED`, `
 {
   "id": "job_8f2c",
   "app_name": "Calendly",
+  "sample": false,
   "docs_url": null,
   "state": "AWAITING_PLAN_APPROVAL",
   "message": "The plan is ready for you to review.",
@@ -56,7 +57,46 @@ Connector run (`run.state`): `STARTED`, `FETCHING`, `VALIDATING`, `PUBLISHED`, `
 
 `token_status` is `"missing"`, `"connected"` or `"rejected"`. It never includes the token.
 
+`sample` is always present: `true` for a sample run, whose Calendly answers are invented, and `false`
+for every real job. Whoever shows a sample job's numbers must say so and never call them live.
+
 ## Endpoints
+
+Every `/jobs` route needs a signed-in session cookie and answers `401` `signed_out` without one. A
+job of another customer answers `404`, exactly like a job that does not exist. An account with the
+`employee` role gets `403` `admins_only` on every `/jobs` route.
+
+### `POST /session`
+
+Sign in. Request: `{ "email": "priya@northwind.example", "password": "..." }`. Response `200`, with
+an `HttpOnly` session cookie:
+
+```json
+{ "name": "Priya Sharma", "email": "priya@northwind.example", "title": "IT admin", "tenant_id": "northwind", "tenant_name": "Northwind", "role": "admin", "person_id": null, "demo_access": false }
+```
+
+`demo_access` says whether the server runs with `DEMO_ACCESS=true`. `role` is `"admin"` or `"employee"`. `person_id` is the sample person an employee account belongs to.
+
+`401` `wrong_details`; `429` `too_many_attempts` after 10 wrong tries in 5 minutes.
+
+### `POST /session/demo`
+
+Sign in without a password, when the server runs with `DEMO_ACCESS=true` (off by default). Request:
+`{ "account": "priya" }`, `"mei"` or `"tom"`. The response, cookie, expiry and limits are those of
+`POST /session`. `404` `not_found` when demo access is off or the account is unknown.
+
+### `GET /session`
+
+The signed-in account, as above, or `401` `signed_out` with `details` `{ "demo_access": false }`:
+whether the sign-in page may offer demo accounts.
+
+### `POST /session/end`
+
+Sign out. Response `200`: `{ "status": "signed_out" }`.
+
+### `GET /health`
+
+For the host's health check; needs no session. Response `200`: `{ "status": "ok" }`.
 
 ### `POST /jobs`
 
@@ -68,7 +108,14 @@ Request:
 { "app_name": "Calendly", "docs_url": null }
 ```
 
-`docs_url` is optional. Response `201`: a `Job` with `state` `"INGESTING"`. Finding the spec,
+`docs_url` is optional. `"sample": true` starts a sample run instead: `404` `not_found` unless the
+server runs with `DEMO_ACCESS=true`. It is always for Calendly, so any other `app_name` or `docs_url`
+is ignored. The server gives the job a stand-in key itself (`token_status` is `"connected"` from the
+start) and an invented account of 24 members, 2 pending invitations and 18 active people answers its
+requests. The egress guard, connection test, model call, spec checks, both approvals, test run and
+fault suite are those of a real job.
+
+Response `201`: a `Job` with `state` `"INGESTING"`. Finding the spec,
 profiling, verifying and rendering run after the response; poll `GET /jobs/{id}` until
 `AWAITING_PLAN_APPROVAL`, `NEEDS_SPEC`, `NEEDS_REVIEW` or `FAILED`.
 
@@ -76,9 +123,11 @@ A plan that fails verification gets one repair model call, which may change only
 mappings the failed checks name. If it still fails, the job is `NEEDS_REVIEW`: nothing was read
 from the vendor and a trace is available.
 
-If an approved (`READY`) connector exists for the same app and the same spec hash, the job reuses
-its plan and code with no model call. It still needs its own token, connection test, plan approval,
+If this customer has an approved (`READY`) connector for the same app and spec hash, or an engineer
+has checked one, the job reuses its plan and code with no model call. It still needs its own token, connection test, plan approval,
 test run and results approval.
+
+A sample run reuses no connector, and its own connector is never reused, by any customer.
 
 ### `GET /jobs`
 
@@ -87,7 +136,7 @@ List jobs, newest first. Query: `limit` (default 50).
 Response `200`:
 
 ```json
-{ "jobs": [ { "id": "job_8f2c", "app_name": "Calendly", "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "docs_url": null, "steps": [], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" } ] }
+{ "jobs": [ { "id": "job_8f2c", "app_name": "Calendly", "sample": false, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "docs_url": null, "steps": [], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" } ] }
 ```
 
 An empty list is `{"jobs": []}`.
@@ -97,7 +146,7 @@ An empty list is `{"jobs": []}`.
 Response `200`: a `Job`. `404` if the job does not exist.
 
 ```json
-{ "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "TESTING", "message": "Running a small test against Calendly.", "next_step": "Wait for the test to finish.", "token_status": "connected", "steps": [ { "seq": 6, "name": "testing", "label": "Running a small test against Calendly", "status": "started" } ], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:10:00Z" }
+{ "id": "job_8f2c", "app_name": "Calendly", "sample": false, "docs_url": null, "state": "TESTING", "message": "Running a small test against Calendly.", "next_step": "Wait for the test to finish.", "token_status": "connected", "steps": [ { "seq": 6, "name": "testing", "label": "Running a small test against Calendly", "status": "started" } ], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:10:00Z" }
 ```
 
 Every `Job` carries `reads` and `faults`. `reads` counts what the latest test run has read so far,
@@ -144,7 +193,8 @@ Response `200`:
 { "token_status": "connected" }
 ```
 
-`422` with `error.code` `"token_invalid_format"` if it is empty or malformed.
+`422` with `error.code` `"token_invalid_format"` if it is empty or malformed. `409` `"sample_run"` on
+a sample job, whatever its state: it needs no key, and the one sent is not kept.
 
 ### `POST /jobs/{id}/connection-test`
 
@@ -365,7 +415,7 @@ Response `200`:
 
 ```json
 {
-  "hold": null, "source": null, "job": { "id": "job_8f2c", "app_name": "Calendly", "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "steps": [], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
+  "hold": null, "source": null, "job": { "id": "job_8f2c", "app_name": "Calendly", "sample": false, "docs_url": null, "state": "READY", "message": "Your Calendly connector is live.", "next_step": "None needed.", "token_status": "connected", "steps": [], "usage": null, "reads": [], "faults": null, "created_at": "2026-12-17T09:00:00Z", "updated_at": "2026-12-17T09:40:00Z" },
   "steps": [ { "seq": 1, "name": "ingest", "status": "done", "started_at": "2026-12-17T09:00:00Z", "ended_at": "2026-12-17T09:00:20Z" } ],
   "requests": [ { "at": "2026-12-17T09:12:01Z", "allowed": true, "tag": "test_run", "reason": "Read-only request to Calendly.", "technical": { "method": "GET", "path": "/organization_memberships", "status": 200 } } ],
   "config": { "result": "supported" },

@@ -4,11 +4,13 @@ import { Link } from 'react-router-dom';
 import { api } from '../api/client';
 import { useLoad } from '../api/hooks';
 import type { Job, JobState } from '../api/types';
+import { AppTile } from '../components/AppTile';
 import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
 import { buttonClass } from '../components/Button';
 import { DataTable, type Column } from '../components/DataTable';
 import { jobPath } from '../components/jobs';
+import { SourceBadge } from '../components/SampleRun';
 import { StateMessage } from '../components/StateMessage';
 import { integrationsPage as copy } from '../copy/dashboard';
 import { appName } from './shared';
@@ -69,7 +71,7 @@ export default function Integrations() {
         const name = appName(j);
         return (
           <div className="flex items-center gap-3">
-            <span className="tile" aria-hidden="true">{name[0]}</span>
+            <AppTile name={name} />
             <div>
               <div className="font-semibold">{name}</div>
               <div className="small mono">{j.id}</div>
@@ -81,7 +83,12 @@ export default function Integrations() {
     {
       key: 'status',
       header: copy.columns.status,
-      render: (j) => <Badge tone={TONE[j.state]}>{copy.status[j.state] ?? j.state}</Badge>,
+      render: (j) => (
+        <div className="flex flex-wrap items-center gap-2">
+          {j.sample && <SourceBadge sample />}
+          <Badge tone={TONE[j.state]}>{j.sample && j.state === 'READY' ? copy.finished : (copy.status[j.state] ?? j.state)}</Badge>
+        </div>
+      ),
     },
     {
       key: 'source',

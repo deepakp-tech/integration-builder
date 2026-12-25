@@ -8,16 +8,23 @@ import './styles/base.css';
 import './styles/tokens.css';
 import './styles/layout.css';
 
-import { StrictMode } from 'react';
+import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router-dom';
 
-import { App } from './App';
+import { AuthGate } from './auth/AuthGate';
+
+// Loaded after sign-in: the sample data is sized for the signed-in customer as it loads.
+const App = lazy(() => import('./App').then((m) => ({ default: m.App })));
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
     <BrowserRouter>
-      <App />
+      <AuthGate>
+        <Suspense fallback={null}>
+          <App />
+        </Suspense>
+      </AuthGate>
     </BrowserRouter>
   </StrictMode>,
 );

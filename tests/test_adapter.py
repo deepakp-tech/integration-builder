@@ -293,7 +293,7 @@ def test_gemini_sends_schema_with_defs_and_refs_intact(monkeypatch):
     obj, _, _ = gemini.GeminiProvider("m", "k").complete("p", schema)
     assert obj == {"a": "b"}
     config = sent["generationConfig"]
-    assert config["responseJsonSchema"] == schema
+    assert "responseJsonSchema" not in config
     assert "responseSchema" not in config
     assert config["responseMimeType"] == "application/json"
 

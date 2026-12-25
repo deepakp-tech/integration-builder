@@ -74,8 +74,8 @@ def seed(
     content_hash = "sha256:" + rendered.hash
     app_id = app_name.lower()
     row = conn.execute(
-        "SELECT job_id FROM connectors WHERE app_id = ? AND spec_hash = ? AND content_hash = ?"
-        " AND source = ?",
+        "SELECT c.job_id FROM connectors c JOIN jobs j ON j.id = c.job_id WHERE c.app_id = ?"
+        " AND c.spec_hash = ? AND c.content_hash = ? AND c.source = ? AND j.sample = 0",
         (app_id, found.sha256, content_hash, SOURCE),
     ).fetchone()
     if row:

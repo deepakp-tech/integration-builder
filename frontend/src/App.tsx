@@ -4,6 +4,7 @@ import { Link, Route, Routes, useLocation } from 'react-router-dom';
 
 import { api } from './api/client';
 import type { Job } from './api/types';
+import { useAccount } from './auth/account';
 import { buttonClass } from './components/Button';
 import { PaletteDialog, useShortcut, type Command } from './components/CommandPalette';
 import { ToastProvider } from './components/Toasts';
@@ -15,6 +16,7 @@ import { placeholder } from './copy/common';
 import Connect from './screens/Connect';
 import Detail from './screens/Detail';
 import Integrations from './screens/Integrations';
+import MyUsage from './screens/MyUsage';
 import Overview from './screens/Overview';
 import Person from './screens/Person';
 import Plan from './screens/Plan';
@@ -63,7 +65,27 @@ function useJobs(): Job[] {
   return jobs;
 }
 
+/** One page at every address, and no job requests: the server would refuse them. */
+function EmployeeApp({ personId }: { personId: string | null }) {
+  return (
+    <div className="shell min-h-screen">
+      <Sidebar jobs={[]} employee />
+      <main className="main">
+        <div className="wrap">
+          <MyUsage personId={personId} />
+        </div>
+      </main>
+    </div>
+  );
+}
+
+/** Chooses the screens only; the server enforces what each role may do. */
 export function App() {
+  const account = useAccount();
+  return account?.role === 'employee' ? <EmployeeApp personId={account.person_id ?? null} /> : <AdminApp />;
+}
+
+function AdminApp() {
   const jobs = useJobs();
   const { pathname } = useLocation();
   const still = useReducedMotion();

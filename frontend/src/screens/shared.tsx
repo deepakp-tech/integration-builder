@@ -8,6 +8,7 @@ import { Banner } from '../components/Banner';
 import { Button, buttonClass } from '../components/Button';
 import { Field } from '../components/Field';
 import { errors } from '../copy/common';
+import { sampleRun } from '../copy/sample';
 import { connect, escalation, keyNote, progress, stops } from '../copy/screens';
 
 /** What this browser learnt about a job: the key's role, and that it was sent to an engineer. */
@@ -26,6 +27,7 @@ export function appName(job: Job | null): string {
 
 export function keyNoteFor(job: Job | null, role?: 'admin' | 'user' | null): string | undefined {
   if (!job) return undefined;
+  if (job.sample) return sampleRun.keyNote;
   if (job.token_status !== 'connected') return keyNote[job.token_status];
   return keyNote[role ?? memory.role(job.id) ?? 'connected'];
 }

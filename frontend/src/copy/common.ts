@@ -6,10 +6,13 @@ export const errors = {
 export const nav = {
   product: 'SaaS Manager',
   label: 'Main',
+  openMenu: 'Open menu',
+  closeMenu: 'Close menu',
   dashboard: 'Dashboard',
   savings: 'Savings',
   renewals: 'Renewals',
   people: 'People',
+  myUsage: 'My usage',
   integrations: 'Integrations',
   connect: 'Connect an app',
   current: (app: string) => `${app} setup`,

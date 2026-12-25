@@ -48,6 +48,8 @@ export interface Usage {
 export interface Job {
   id: string;
   app_name: string;
+  /** Calendly's answers are invented. The server always sends this. */
+  sample?: boolean;
   docs_url: string | null;
   state: JobState;
   message: string;
@@ -153,4 +155,18 @@ export interface JobDetail {
   content_hash: string | null;
   approvals: { kind: string; content_hash: string; approved_at: string }[];
   model_usage: { input_tokens: number; output_tokens: number; cost_usd: number };
+}
+
+export interface Account {
+  name: string;
+  email: string;
+  title: string;
+  tenant_id: string;
+  tenant_name: string;
+  /** Missing counts as admin on the page; the server decides what is allowed. */
+  role?: 'admin' | 'employee';
+  /** The sample person an employee account belongs to. */
+  person_id?: string | null;
+  /** Whether the server runs as a public demo. */
+  demo_access?: boolean;
 }

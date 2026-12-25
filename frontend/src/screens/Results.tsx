@@ -16,6 +16,7 @@ import { StateMessage } from '../components/StateMessage';
 import { useToast } from '../components/Toasts';
 import { errors } from '../copy/common';
 import { toast } from '../copy/dashboard';
+import { sampleRun } from '../copy/sample';
 import { plan as planCopy, results as copy } from '../copy/screens';
 import { isMismatch, parseExpected } from './results-logic';
 import { appName, Dropped, EscalationBanner, JobStop, keyNoteFor, memory, TechnicalLink } from './shared';
@@ -27,10 +28,10 @@ const sentence = (v: unknown) => text(v).replace(/^./, (c) => c.toUpperCase());
 function Summary({ data, app }: { data: ResultsData; app: string }) {
   const known = (n: number | null) => (n === null ? <span className="text-lg text-ink-3">{copy.unknown}</span> : n);
   const full = data.run_metadata.coverage === 'full';
-  const cell = 'border-l border-line-2 px-5 py-4 first:border-l-0';
+  const cell = 'border-t border-line-2 px-5 py-4 first:border-t-0 md:border-l md:border-t-0 md:first:border-l-0';
   const figure = 'num text-2xl font-bold';
   return (
-    <section aria-label={copy.summary} className="panel grid grid-cols-4">
+    <section aria-label={copy.summary} className="panel grid md:grid-cols-4">
       <div className={cell}><div className="small">{copy.members}</div><div className={figure}>{known(data.people.members)}</div></div>
       <div className={cell}><div className="small">{copy.invitations}</div><div className={figure}>{known(data.people.pending_invitations)}</div></div>
       <div className={cell}>
@@ -208,6 +209,7 @@ function Approve({ data, job, onDone }: { data: ResultsData; job: Job; onDone: (
           <p className="small mb-3.5 mt-1">{copy.ask(app)}</p>
           <Field
             label={copy.expected}
+            hint={job.sample ? sampleRun.members : undefined}
             inputMode="numeric"
             value={input}
             error={expected === null ? copy.expectedInvalid : null}
@@ -246,14 +248,14 @@ function Approve({ data, job, onDone }: { data: ResultsData; job: Job; onDone: (
             <ShieldCheck size={20} aria-hidden="true" className="mt-0.5 flex-none" />
             <div>
               <div className="font-semibold">{copy.approvedTitle}</div>
-              <div className="text-sm">{copy.approvedBody(app)}</div>
+              <div className="text-sm">{job.sample ? sampleRun.approvedBody : copy.approvedBody(app)}</div>
               <Link to="/" className={`${buttonClass('secondary', true)} mt-2.5`}>{copy.back}</Link>
             </div>
           </div>
         ) : (
           <>
             <Button busy={busy} disabled={blocked} className="w-full" onClick={approve}>{busy ? copy.approving : copy.approve}</Button>
-            <p className="small text-center">{blocked ? copy.confirmFirst : copy.approveHint(app)}</p>
+            <p className="small text-center">{blocked ? copy.confirmFirst : job.sample ? sampleRun.approveHint : copy.approveHint(app)}</p>
             <div className="text-center"><Button variant="quiet" onClick={escalate.start}>{copy.escalate}</Button></div>
           </>
         )}
@@ -281,6 +283,7 @@ export default function Results() {
         title={data ? copy.title(total) : copy.heading}
         app={app}
         keyNote={keyNoteFor(job, data?.run_metadata.token_role)}
+        sample={job?.sample}
       />
       {jobError && (jobError.status === 404 ? <Banner tone="risk" title={jobError.message} /> : <Dropped onReconnect={refresh} />)}
       {!data && job && <JobStop job={job} onResumed={refresh} />}

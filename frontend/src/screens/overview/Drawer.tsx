@@ -1,25 +1,29 @@
 import { X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
+import { AppTile } from '../../components/AppTile';
 import { Badge } from '../../components/Badge';
 import { buttonClass } from '../../components/Button';
 import { Donut } from '../../components/charts/Donut';
 import { LineChart } from '../../components/charts/LineChart';
 import { Overlay } from '../../components/Overlay';
+import { SourceBadge } from '../../components/SampleRun';
 import { StateMessage } from '../../components/StateMessage';
 import { overview } from '../../copy/dashboard';
+import { sampleRun } from '../../copy/sample';
 import type { Calendly } from '../../dashboard/live';
 import { APPS, appTrend, licences, topUsers, unusedPeople, WEEKS } from '../../sample/portfolio';
 import { renewalDate } from './Renewals';
 
 const copy = overview.drawer;
 
-function Head({ name, badge, onClose }: { name: string; badge: 'live' | 'sample' | null; onClose: () => void }) {
+function Head({ name, badge, onClose }: { name: string; badge: 'live' | 'sample' | 'sample-run' | null; onClose: () => void }) {
   return (
     <div className="flex items-center gap-3">
-      <span className="tile" aria-hidden="true">{name[0].toUpperCase()}</span>
+      <AppTile name={name} />
       <h2 className="h2 flex-1">{name}</h2>
-      {badge && <Badge tone={badge === 'live' ? 'ok' : 'idle'}>{overview.live[badge === 'live' ? 'badge' : 'sample']}</Badge>}
+      {badge === 'sample' && <Badge tone="idle">{overview.live.sample}</Badge>}
+      {(badge === 'live' || badge === 'sample-run') && <SourceBadge sample={badge === 'sample-run'} />}
       <button type="button" className={buttonClass('quiet')} aria-label={copy.close} onClick={onClose}>
         <X size={18} aria-hidden="true" />
       </button>
@@ -40,8 +44,8 @@ function CalendlyBody({ calendly, people }: { calendly: Calendly; people: boolea
       calendly.status === 'loading' ? overview.live.loading : calendly.status === 'error' ? overview.live.failed : overview.live.connect;
     return <StateMessage title={title} actions={<Link to="/connect" className={buttonClass('primary', true)}>{overview.connect}</Link>} />;
   }
-  if (people) return <StateMessage title={overview.savings.livePeople} />;
   const { members, active, results, job } = calendly.live;
+  if (people) return <StateMessage title={job.sample ? sampleRun.people : overview.savings.livePeople} />;
   const full = results.run_metadata.coverage === 'full';
   return (
     <>
@@ -52,8 +56,8 @@ function CalendlyBody({ calendly, people }: { calendly: Calendly; people: boolea
         <Fact label={copy.renewal} value={copy.noRenewal} />
         <Fact label={copy.status} value={overview.live.state} />
       </dl>
-      <StateMessage title={copy.noData}>{overview.live.noTrend}</StateMessage>
-      <Link to={`/jobs/${encodeURIComponent(job.id)}/results`} className="text-sm font-medium">Open the live results</Link>
+      <StateMessage title={copy.noData}>{job.sample ? sampleRun.noTrend : overview.live.noTrend}</StateMessage>
+      <Link to={`/jobs/${encodeURIComponent(job.id)}/results`} className="text-sm font-medium">{job.sample ? sampleRun.open : 'Open the live results'}</Link>
     </>
   );
 }
@@ -63,7 +67,7 @@ export function AppDrawer({ id, mode, calendly, onClose }: { id: string; mode: '
   if (id === 'calendly') {
     return (
       <Overlay label="Calendly" variant="drawer" onClose={onClose}>
-        <Head name="Calendly" badge={calendly.status === 'live' ? 'live' : null} onClose={onClose} />
+        <Head name="Calendly" badge={calendly.status !== 'live' ? null : calendly.live.job.sample ? 'sample-run' : 'live'} onClose={onClose} />
         <CalendlyBody calendly={calendly} people={mode === 'people'} />
       </Overlay>
     );

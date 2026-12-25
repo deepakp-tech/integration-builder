@@ -3,14 +3,28 @@
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white)](app/api.py)
 [![React 19 + TS](https://img.shields.io/badge/React%2019-TypeScript%20%2B%20Vite-1F5F8B?logo=react&logoColor=white)](frontend/package.json)
-[![Backend Tests](https://img.shields.io/badge/pytest-509%20passing-2E7D4F)](tests/)
-[![Frontend Tests](https://img.shields.io/badge/vitest-54%20passing-2E7D4F)](frontend/src/test/)
+[![Backend Tests](https://img.shields.io/badge/pytest-575%20passing-2E7D4F)](tests/)
+[![Frontend Tests](https://img.shields.io/badge/vitest-125%20passing-2E7D4F)](frontend/src/test/)
 [![Read-Only Guard](https://img.shields.io/badge/Egress-GET%20%2F%20HEAD%20Only-1A2230)](ce_runtime/egress.py)
 [![Deploy on Render](https://img.shields.io/badge/Deploy-Render%20Docker-46E3B7?logo=render&logoColor=1A2230)](render.yaml)
 
 **Turn any SaaS OpenAPI specification into a verified, read-only Python connector—without letting an LLM touch production credentials, user PII, or arbitrary code execution.**
 
 The admin names an app (reference integration: **Calendly**), supplies a read-only personal access token, and approves the integration twice: once on a **plain-language read plan** before any vendor data is fetched, and once on **live test results** validated by a deterministic fault suite.
+
+---
+
+## Try It Without a Calendly Key
+
+You can try the full flow in about two minutes without a Calendly key: sign in as Priya and choose **Try a sample run**. To test it live, choose **Connect a real Calendly account** and use your own key. A test account is best, because the demo workspace is shared.
+
+| Invented | Real |
+| --- | --- |
+| Calendly's answers: 24 members, 2 pending invitations, and meetings for 18 active people ([`app/sample_calendly.py`](app/sample_calendly.py)) | Calendly's published API description, and the AI step that writes the plan from it |
+| The key: the server uses a stand-in that opens nothing, and refuses a real one on a sample run | The plan check, both approvals and the expected-count check |
+| | The read-only guard every request passes through, the connection test, the test run and the 5 fault tests |
+
+If the AI service is busy, a sample run uses the hand-checked Calendly plan and says so, as a real one does. A sample run is labelled "Sample run" wherever it appears, never "Live", and its connector is never reused by a real connection. It is offered only when `DEMO_ACCESS=true`.
 
 ---
 
@@ -156,6 +170,7 @@ sequenceDiagram
 | [`app/states.py`](app/states.py) | Explicit `JobState` transition table; illegal transitions raise `IllegalTransition` (`409 invalid_transition`). |
 | [`app/approvals.py`](app/approvals.py) | Hash-bound `plan` and `results` approvals + FR10 expected-count rule: flags a mismatch when `|actual - expected| > max(20% of expected, 5)`. |
 | [`app/tokens.py`](app/tokens.py) | Thread-safe in-memory `TokenStore` wrapping raw keys in `_Secret` so `repr()` never leaks secrets. |
+| [`app/sample_calendly.py`](app/sample_calendly.py) | The invented Calendly account behind a sample run. It answers inside the egress guard, in place of the network. |
 | [`app/store.py`](app/store.py) | SQLite schema (`jobs`, `steps`, `recordings`, `connectors`, `approvals`) with **no token column**. |
 | [`app/connection.py`](app/connection.py) | Pre-approval connection tester (`GET /users/me` + membership lookup for Calendly admin/user role detection; capped at 5 tests/job). |
 | [`app/people.py`](app/people.py) & [`app/hold.py`](app/hold.py) | Derives distinct member/invitation counts, usage proxy summaries, and data-integrity hold checks before surfacing results. |
@@ -189,7 +204,7 @@ sequenceDiagram
 | [`ce_runtime/mappings.py`](ce_runtime/mappings.py) & [`ce_runtime/transforms.py`](ce_runtime/transforms.py) | Evaluates declarative JSONPath + value maps into strict Pydantic models (`User`, `UsageMetric`, `Provenance` in [`schema.py`](schema.py)). |
 | [`harness/suite.py`](harness/suite.py) & [`harness/faults.py`](harness/faults.py) | Replays scrubbed recordings (zero network calls) through 5 injected fault cases: `server_error_mid_page` (`500`), `forbidden` (`403`), `token_rejected` (`401`), `rate_limited` (`429`), and `repeated_cursor`. |
 | [`model/adapter.py`](model/adapter.py) | Provider-agnostic structured output adapter (`gemini`, `groq`, `fake`), secret-in-prompt guard, token/cost logging, and automatic fallback when prompt size fits the fallback limit. |
-| [`model/providers/gemini.py`](model/providers/gemini.py) | Gemini REST provider (`responseJsonSchema` mode); omits `temperature=0` on Gemini 3 models and sets `thinkingConfig.thinkingLevel` (`minimal` on `lite`, `low` on full) to prevent `MAX_TOKENS` truncation. |
+| [`model/providers/gemini.py`](model/providers/gemini.py) | Gemini REST provider (JSON mode; the prompt carries the schema and the adapter checks every answer against it); omits `temperature=0` on Gemini 3 models and sets `thinkingConfig.thinkingLevel` (`minimal` on `lite`, `low` on full) to prevent `MAX_TOKENS` truncation. |
 
 </details>
 
@@ -204,7 +219,7 @@ Built with React 19, TypeScript, Vite, Tailwind CSS (custom design tokens in [`f
 | `/savings` | [`SavingsPage.tsx`](frontend/src/screens/SavingsPage.tsx) | Sample + Live Calendly | Full-width unused-seat savings opportunities with per-app people review drawer (`Sample` banner). |
 | `/renewals` | [`RenewalsPage.tsx`](frontend/src/screens/RenewalsPage.tsx) | Sample | Full-width 90-day renewals timeline + sortable upcoming renewals table (`Sample` banner). |
 | `/people`, `/people/:id` | [`Person.tsx`](frontend/src/screens/Person.tsx) | Sample | People directory, 30-day activity heatmap, and inactive-everywhere flags (`Sample` banner). |
-| `/integrations` | [`Integrations.tsx`](frontend/src/screens/Integrations.tsx) | **Real `GET /api/jobs` only** | Live list of all build jobs & connectors: plain-language status, `AI-generated` vs `Engineer-corrected` source, last run, results & `Technical details` links. Never shows sample data. |
+| `/integrations` | [`Integrations.tsx`](frontend/src/screens/Integrations.tsx) | **Real `GET /api/jobs` only** | Live list of all build jobs & connectors: plain-language status, `AI-generated` vs `Engineer-corrected` source, last run, results & `Technical details` links. Never shows the sample portfolio; a sample run is listed as `Sample run`. |
 | `/connect`, `/jobs/:id/*` | [`Connect.tsx`](frontend/src/screens/Connect.tsx), [`Plan.tsx`](frontend/src/screens/Plan.tsx), [`Progress.tsx`](frontend/src/screens/Progress.tsx), [`Results.tsx`](frontend/src/screens/Results.tsx), [`Detail.tsx`](frontend/src/screens/Detail.tsx) | **Real API only** | Guided token setup, connection role check, Plan approval, live safety demo (`Try to change data`), 5-case stress test board, Results approval with expected-count check, and engineer trace/code inspection. |
 
 </details>
@@ -234,6 +249,16 @@ Edit `.env` (keep values **unquoted** if deploying or passing to Docker):
 - `MODEL_NAME=gemini-3.5-flash-lite`
 - `GEMINI_API_KEY=<your Google AI Studio key>`
 - `DATABASE_URL=sqlite:///./data/builder.db`
+- `NORTHWIND_PASSWORD`, `MEI_PASSWORD` and `ALDER_PASSWORD` (12+ characters each): password sign-in for the demo accounts below. An account without a password can't sign in with one.
+- `DEMO_ACCESS=true` (optional, off by default): adds one-click sign-in for the demo accounts, no password needed, and the sample run. Anyone who can open the site can then use it, so set it only for a public demo.
+
+| Demo account | Customer | Role | Sees |
+| --- | --- | --- | --- |
+| `priya@northwind.example` | Northwind | Admin | Everything, for Northwind only |
+| `mei@example.com` | Northwind | Employee | Only "My usage"; the server refuses every job request |
+| `tom@alderhealth.example` | Alder Health | Admin | Everything, for Alder Health only |
+
+> **Prototype limit:** the sample people and usage data are loaded in the browser, for employees too; the "My usage" page only shows Mei's part. In production the server would send an employee only their own records.
 
 ### 3. Run the application
 
@@ -258,11 +283,11 @@ Open **`http://localhost:8000`** (`http://localhost:8000/connect` for the build 
 Every security invariant, contract, and UI rule is verified by automated tests:
 
 ```sh
-# Backend lint, formatting & unit/integration/red-team tests (509 passed)
+# Backend lint, formatting & unit/integration/red-team tests (575 passed)
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 .venv/bin/pytest -m "not live and not docker"
 
-# Frontend lint, typecheck, unit/copy/route tests (54 passed) & production build
+# Frontend lint, typecheck, unit/copy/route tests (125 passed) & production build
 (cd frontend && npm run lint && npm test && npm run build)
 ```
 
@@ -284,7 +309,9 @@ This repository includes a multi-stage [`Dockerfile`](Dockerfile) (Node 24 front
 2. In Render, choose **New + → Blueprint**, connect the repo, and set your unquoted secret env vars:
    - `GEMINI_API_KEY` (required for live AI extraction)
    - `GROQ_API_KEY` (optional fallback)
-3. Deploy and share `https://<your-service>.onrender.com`. Render health-checks `/api/jobs`, serves the React SPA at `/`, and serves `/api/*` from the same single-worker process.
+   - `NORTHWIND_PASSWORD`, `MEI_PASSWORD`, `ALDER_PASSWORD` (password sign-in; optional while demo access is on)
+   - `DEMO_ACCESS` is already set to `"true"` in [`render.yaml`](render.yaml), so visitors can sign in with one click and start builds that use your model key. Remove it to require passwords.
+3. Deploy and share `https://<your-service>.onrender.com`. Render health-checks `/api/health`, serves the React SPA at `/`, and serves `/api/*` from the same single-worker process.
 
 > **Persistence & scaling note:** `TokenStore` holds keys in process memory and `app/store.py` uses local SQLite. Keep a single worker (`--workers 1`), and attach a Render Persistent Disk at `/app/data` if you upgrade beyond the free tier and want job history persisted across redeploys.
 
@@ -303,7 +330,7 @@ This repository includes a multi-stage [`Dockerfile`](Dockerfile) (Node 24 front
 ├── scripts/            # seed_connector.py (offline backup profile) & smoke_live.py (live E2E check)
 ├── evals/              # Model accuracy log and second-app generality evaluation (Clerk)
 ├── docs/               # PRD, API & event contract, architecture notes, design tokens
-├── tests/              # 509 backend unit, contract, harness, and red-team tests
+├── tests/              # 575 backend unit, contract, harness, and red-team tests
 ├── Dockerfile          # Multi-stage Node 24 + Python 3.12 production container
 └── render.yaml         # Render Blueprint configuration
 ```
@@ -315,4 +342,4 @@ This repository includes a multi-stage [`Dockerfile`](Dockerfile) (Node 24 front
 - **Second-app generality check ([`evals/second_app.md`](evals/second_app.md)):** Tested `discover → extract → verify` (zero vendor calls) against **Clerk** (`https://clerk.com/openapi.json`). The pipeline discovered the spec, selected operations, ran `gemini/gemini-3.5-flash-lite`, and cleanly returned `unsupported_pattern` because Clerk uses `limit`/`offset` and `starting_after` cursor IDs rather than `cursor_next_url`, and lacks a `/users/me` step for path bindings.
 - **Egress & sandboxing:** In the MVP, `EgressTransport` enforces read-only origin isolation in-process; production deployments pair this with container/network-level proxy isolation (`mitmproxy` reverse proxy + read-only container).
 - **Fallback prompt budget:** `GroqProvider` enforces an `8,000`-token free-tier ceiling (`FALLBACK_MAX_REQUEST_TOKENS` overrides), so ~`10,400`-token Calendly slices skip Groq fallback.
-- **Sample vs. live data:** `Dashboard`, `Savings`, `Renewals`, and `People` display labelled synthetic portfolio figures alongside live Calendly usage when connected; `Integrations` and the entire `/connect` flow never import or show sample data.
+- **Sample vs. live data:** `Dashboard`, `Savings`, `Renewals`, and `People` display labelled synthetic portfolio figures alongside live Calendly usage when connected; `Integrations` and the `/connect` flow never import the sample portfolio. The one invented source they can show is a sample run, always labelled; a real Calendly connection takes its place on the dashboards.

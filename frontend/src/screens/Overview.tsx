@@ -3,16 +3,19 @@ import { ArrowRight } from 'lucide-react';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 
+import { AppTile } from '../components/AppTile';
 import { Badge } from '../components/Badge';
 import { buttonClass } from '../components/Button';
 import { Donut } from '../components/charts/Donut';
 import { LineChart } from '../components/charts/LineChart';
 import { jobPath } from '../components/jobs';
+import { SourceBadge } from '../components/SampleRun';
 import { Tour } from '../components/Tour';
 import { overview as copy } from '../copy/dashboard';
+import { sampleRun } from '../copy/sample';
 import { useCalendly, type Calendly } from '../dashboard/live';
 import { Dashboard } from '../dashboard/SampleBanner';
-import { APPS, unusedSeats, WEEKLY_ACTIVE, WEEKS, WITH_ACCESS, type Group } from '../sample/portfolio';
+import { APPS, savingsTotal, usd, WEEKLY_ACTIVE, WEEKS, WITH_ACCESS, type Group } from '../sample/portfolio';
 import { AppsTable } from './overview/Apps';
 import { AppDrawer } from './overview/Drawer';
 import { Kpis } from './overview/Kpis';
@@ -21,7 +24,7 @@ import { rowsFor } from './overview/rows';
 
 function attentionItems(calendly: Calendly) {
   const sample = APPS.filter((a) => a.group === 'attention').map((a) => ({
-    id: a.id, name: a.name, text: a.note!, state: a.state, tone: a.tone, action: a.fix!, to: `/?app=${a.id}`, live: false,
+    id: a.id, name: a.name, text: a.note!, state: a.state, tone: a.tone, action: a.fix!, to: `/?app=${a.id}`, live: false, sampleRun: false,
   }));
   const jobs = calendly.status === 'live' || calendly.status === 'none' ? calendly.jobs : [];
   const live = jobs
@@ -29,7 +32,7 @@ function attentionItems(calendly: Calendly) {
     .slice(0, 3)
     .map((j) => ({
       id: j.id, name: j.app_name.replace(/^./, (c) => c.toUpperCase()), text: j.message,
-      state: j.state === 'HELD_FOR_REVIEW' ? 'Held for review' : 'Paused', tone: 'warn' as const, action: 'Open', to: jobPath(j), live: true,
+      state: j.state === 'HELD_FOR_REVIEW' ? 'Held for review' : 'Paused', tone: 'warn' as const, action: 'Open', to: jobPath(j), live: true, sampleRun: !!j.sample,
     }));
   return [...live, ...sample];
 }
@@ -47,22 +50,23 @@ export default function Overview() {
 
   const rows = rowsFor(calendly);
   const items = attentionItems(calendly);
-  const sending = rows.filter((r) => r.source === 'live' || (r.source === 'sample' && r.people !== null)).length;
+  const sending = rows.filter((r) => (r.source === 'live' && !r.sampleRun) || (r.source === 'sample' && r.people !== null)).length;
   const first = WEEKLY_ACTIVE[0];
   const last = WEEKLY_ACTIVE[WEEKLY_ACTIVE.length - 1];
   const n = (v: number) => v.toLocaleString('en-US');
 
-  const unusedTotal = APPS.reduce((sum, a) => sum + unusedSeats(a), 0);
-  const monthlySavings = `$${APPS.reduce((sum, a) => sum + unusedSeats(a) * a.price, 0).toLocaleString('en-US')}`;
+  const savings = savingsTotal();
   const soon = upcomingRenewals();
   const soonest = soon[0] ? `${soon[0].name} (${copy.renewals.in(soon[0].renewsIn!)})` : '';
   const jobs = calendly.status === 'live' || calendly.status === 'none' ? calendly.jobs : [];
-  const liveJobs = jobs.filter((j) => j.state === 'READY').length;
+  const liveJobs = jobs.filter((j) => j.state === 'READY' && !j.sample).length;
+  const sampleJobs = jobs.filter((j) => j.sample).length;
+  const realJobs = jobs.length - sampleJobs;
   const summaryCards = [
     {
       to: '/savings',
       title: copy.summary.savingsTitle,
-      body: copy.summary.savingsBody(unusedTotal, monthlySavings),
+      body: copy.summary.savingsBody(savings.seats, usd(savings.monthly)),
       link: copy.summary.savingsLink,
       badge: copy.live.sample,
       tour: 'savings',
@@ -77,7 +81,10 @@ export default function Overview() {
     {
       to: '/integrations',
       title: copy.summary.integrationsTitle,
-      body: copy.summary.integrationsBody(liveJobs, jobs.length),
+      body: [
+        ...(realJobs > 0 || sampleJobs === 0 ? [copy.summary.integrationsBody(liveJobs, realJobs)] : []),
+        ...(sampleJobs > 0 ? [sampleRun.runs(sampleJobs)] : []),
+      ].join(' · '),
       link: copy.summary.integrationsLink,
       badge: null,
     },
@@ -96,6 +103,8 @@ export default function Overview() {
         </div>
       </div>
 
+      <Kpis calendly={calendly} />
+
       <section aria-labelledby="attn" className="raised py-2">
         <div className="flex items-baseline justify-between px-6 pb-2 pt-3.5">
           <h2 id="attn" className="h2">{copy.attention}</h2>
@@ -104,10 +113,10 @@ export default function Overview() {
         <ul>
           {items.map((it) => (
             <li key={it.id} className="flex flex-wrap items-center gap-3.5 border-t border-line-2 px-6 py-3.5">
-              <span className="tile" aria-hidden="true">{it.name[0]}</span>
+              <AppTile name={it.name} />
               <div className="min-w-0 flex-main">
                 <div className="flex items-center gap-2 font-semibold">
-                  {it.name} <Badge tone={it.live ? 'ok' : 'idle'}>{it.live ? copy.live.badge : copy.live.sample}</Badge>
+                  {it.name} {it.live ? <SourceBadge sample={it.sampleRun} /> : <Badge tone="idle">{copy.live.sample}</Badge>}
                 </div>
                 <div className="small">{it.text}</div>
               </div>
@@ -118,8 +127,6 @@ export default function Overview() {
           {items.length === 0 && <li className="small px-6 py-3">{copy.nothing}</li>}
         </ul>
       </section>
-
-      <Kpis calendly={calendly} />
 
       <div className="flex flex-wrap items-stretch gap-6">
         <section aria-labelledby="trend-h" className="panel min-w-0 flex-main px-6 py-5">
@@ -150,14 +157,14 @@ export default function Overview() {
         </section>
       </div>
 
-      <section aria-label={copy.summary.label} className="grid grid-cols-3 gap-4">
+      <section aria-label={copy.summary.label} className="summary-cards">
         {summaryCards.map((card) => (
           <motion.div
             key={card.to}
             data-tour={card.tour}
             whileHover={still ? undefined : { y: -2 }}
             transition={{ duration: 0.15, ease: [0.2, 0.7, 0.2, 1] }}
-            className="panel flex flex-col justify-between gap-3 px-5 py-4 transition-colors hover:border-ink-3"
+            className="panel flex flex-col justify-between gap-3 px-5 py-4"
           >
             <div>
               <div className="flex items-center justify-between gap-2">

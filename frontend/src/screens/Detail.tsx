@@ -7,6 +7,7 @@ import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
 import { buttonClass } from '../components/Button';
 import { DataTable } from '../components/DataTable';
+import { SampleNote } from '../components/SampleRun';
 import { SkeletonRows } from '../components/Skeleton';
 import { detail as copy } from '../copy/screens';
 import { appName } from './shared';
@@ -50,6 +51,7 @@ export default function Detail() {
         <div>
           <h1 className="h1">{copy.title}</h1>
           <p className="small mt-1">{appName(data.job)}, <span className="mono">{data.job.id}</span>, <span className="mono">{data.job.state}</span></p>
+          {data.job.sample && <div className="mt-2"><SampleNote /></div>}
         </div>
         {traced && <a href={api.traceUrl(id)} download className={buttonClass('secondary', true)}>{copy.trace}</a>}
       </div>
@@ -74,33 +76,37 @@ export default function Detail() {
         {data.content_hash && <p className="mono mt-2 break-all text-ink-3">{data.content_hash}</p>}
       </Section>
       <Section id="steps" title={copy.steps}>
-        <DataTable
-          caption={copy.steps}
-          rows={data.steps}
-          rowKey={(s) => String(s.seq)}
-          empty={none}
-          columns={[
-            { key: 'seq', header: '#', render: (s) => s.seq },
-            { key: 'name', header: 'Step', render: (s) => <span className="mono">{s.name}</span> },
-            { key: 'status', header: 'Status', render: (s) => s.status },
-            { key: 'start', header: 'Started', render: (s) => <span className="mono">{s.started_at}</span> },
-            { key: 'end', header: 'Ended', render: (s) => <span className="mono">{s.ended_at ?? ''}</span> },
-          ]}
-        />
+        <div className="overflow-x-auto">
+          <DataTable
+            caption={copy.steps}
+            rows={data.steps}
+            rowKey={(s) => String(s.seq)}
+            empty={none}
+            columns={[
+              { key: 'seq', header: '#', render: (s) => s.seq },
+              { key: 'name', header: 'Step', render: (s) => <span className="mono">{s.name}</span> },
+              { key: 'status', header: 'Status', render: (s) => s.status },
+              { key: 'start', header: 'Started', render: (s) => <span className="mono">{s.started_at}</span> },
+              { key: 'end', header: 'Ended', render: (s) => <span className="mono">{s.ended_at ?? ''}</span> },
+            ]}
+          />
+        </div>
       </Section>
       <Section id="requests" title={copy.requests}>
-        <DataTable
-          caption={copy.requests}
-          rows={data.requests.map((r, i) => ({ ...r, i }))}
-          rowKey={(r) => String(r.i)}
-          empty={none}
-          columns={[
-            { key: 'method', header: 'Method', render: (r) => <span className="mono">{r.technical.method}</span> },
-            { key: 'path', header: 'Path', render: (r) => <span className="mono break-all">{r.technical.path}</span> },
-            { key: 'status', header: 'Status', render: (r) => <span className="mono">{r.technical.status}</span> },
-            { key: 'tag', header: 'Tag', render: (r) => <span className="mono">{r.tag}</span> },
-          ]}
-        />
+        <div className="overflow-x-auto">
+          <DataTable
+            caption={copy.requests}
+            rows={data.requests.map((r, i) => ({ ...r, i }))}
+            rowKey={(r) => String(r.i)}
+            empty={none}
+            columns={[
+              { key: 'method', header: 'Method', render: (r) => <span className="mono">{r.technical.method}</span> },
+              { key: 'path', header: 'Path', render: (r) => <span className="mono break-all">{r.technical.path}</span> },
+              { key: 'status', header: 'Status', render: (r) => <span className="mono">{r.technical.status}</span> },
+              { key: 'tag', header: 'Tag', render: (r) => <span className="mono">{r.tag}</span> },
+            ]}
+          />
+        </div>
       </Section>
       <Section id="checks" title={copy.checks}>
         {results.data ? (

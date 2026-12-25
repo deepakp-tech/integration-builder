@@ -2,6 +2,10 @@
 
 Source of truth for the UI. Build React from these files; do not copy their template syntax.
 
+The palette is **Cobalt**. `tokens.css` holds the current values; `harbor` keeps its name but is now
+cobalt, the brand and action colour. The older `screens/*.dc.html` files show the previous colours:
+use them for layout, copy and states, not for colour.
+
 ## Files
 - `tokens.css`: every colour, type, spacing, radius, depth and motion token, plus the component
   classes (`.btn-*`, `.badge .b-*`, `.banner .bn-*`, `.input`, `.table`, `.tabs`, `.conn/.node/.wire`,
@@ -11,7 +15,7 @@ Source of truth for the UI. Build React from these files; do not copy their temp
   template format: `{{x}}` = data hole, `<sc-for>` = map, `<sc-if>` = conditional,
   `<dc-import name="X">` = child component, `class Component extends DCLogic` + `renderVals()` =
   the screen's state and sample data. Read them for layout, copy, states and behaviour only.
-  Inline `style` values are the exact intended values; prefer the matching token or class.
+  Inline `style` values are the intended layout values; for colour, use the matching token or class.
 
 ## Screen map
 | Reference file | Route | Notes |
