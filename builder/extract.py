@@ -26,6 +26,7 @@ TEMPLATE = Path(__file__).with_name("prompts") / "extract.md"
 REPAIR_TEMPLATE = TEMPLATE.with_name("repair.md")
 MAX_PROMPT_TOKENS = 40_000
 MAX_SCHEMA_REPAIRS = 2
+SYSTEM_FIELDS = frozenset({"tenant_id", "app_id", "raw", "provenance"})
 
 
 class ExtractionError(Exception):
@@ -63,6 +64,18 @@ def estimate_tokens(text: str) -> int:
     return math.ceil(len(text) / 3)
 
 
+def _drop_system_fields(profile: dict[str, Any]) -> None:
+    """The app sets whose data this is. A plan never decides that, so such rows are removed before
+    the plan is checked, hashed or shown for approval."""
+    users = (profile.get("mappings") or {}).get("User")
+    if not isinstance(users, list):
+        return
+    kept = [r for r in users if not (isinstance(r, dict) and r.get("target") in SYSTEM_FIELDS)]
+    if len(kept) < len(users):
+        log.warning(_compact({"event": "system_fields_dropped", "rows": len(users) - len(kept)}))
+        profile["mappings"]["User"] = kept
+
+
 def _call(prompt: str) -> tuple[dict[str, Any], Usage]:
     estimated = estimate_tokens(prompt)
     log.info(_compact({"event": "extract_prompt", "estimated_tokens": estimated}))
@@ -70,6 +83,7 @@ def _call(prompt: str) -> tuple[dict[str, Any], Usage]:
         raise ExtractionError(f"prompt is about {estimated} tokens; limit {MAX_PROMPT_TOKENS}")
     try:
         profile, usage = complete_structured(prompt, json.loads(SCHEMA_PATH.read_text()))
+        _drop_system_fields(profile)
         validate_profile(profile)
     except (SchemaInvalidOutput, ProviderError) as e:
         raise ExtractionError(f"{type(e).__name__}: {e}") from e
@@ -262,4 +276,5 @@ def repair(
     """One repair call. A change outside the failed checks rejects the whole repair."""
     answer, usage = _call(build_repair_prompt(shapes, profile, failed))
     merged, rejected = constrain(copy.deepcopy(profile), answer, failed)
+    _drop_system_fields(merged)
     return Extraction(merged, usage, verify(merged, index) if index else None, rejected)

@@ -249,3 +249,27 @@ def test_empty_200_is_unverified_not_zero(vendor, client, run_kwargs):
     result = run(profile(), client, **run_kwargs)
     assert result.entity_results["invitations"] is EntityResult.unverified
     assert result.entity_results["members"] is EntityResult.verified
+
+
+@pytest.mark.parametrize("header", ["Retry-After", "X-RateLimit-Reset", "RateLimit-Reset"])
+def test_a_plan_without_a_reset_header_still_waits_as_long_as_asked(header):
+    clock = FakeClock()
+    rate = RateState(None, None, 0.2)
+    ladder(Sender(r(429, headers={header: "60"}), r(200)), clock=clock, rate=rate)
+    assert clock.sleeps == [60]
+
+
+def test_an_unreadable_retry_after_falls_through_to_the_next_header():
+    clock = FakeClock()
+    headers = {"Retry-After": "Fri, 25 Dec 2026 12:00:00 GMT", "X-RateLimit-Reset": "60"}
+    rate = RateState(None, None, 0.2)
+    ladder(Sender(r(429, headers=headers), r(200)), clock=clock, rate=rate)
+    assert clock.sleeps == [60]
+
+
+def test_a_header_named_in_the_plan_wins():
+    clock = FakeClock()
+    rate = RateState(None, "X-RateLimit-Reset", 0.2)
+    headers = {"Retry-After": "5", "X-RateLimit-Reset": "60"}
+    ladder(Sender(r(429, headers=headers), r(200)), clock=clock, rate=rate)
+    assert clock.sleeps == [60]

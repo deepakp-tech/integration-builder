@@ -72,6 +72,24 @@ class Breaker:
     open: bool = False
 
 
+# Read only when the plan names no header of its own. Retry-After is the HTTP standard; the others
+# are the common "seconds or epoch until reset" and "requests allowed" headers.
+RESET_HEADERS = ("Retry-After", "X-RateLimit-Reset", "RateLimit-Reset")
+LIMIT_HEADERS = ("X-RateLimit-Limit", "RateLimit-Limit")
+
+
+def _number(resp: httpx.Response, names: tuple[str, ...]) -> float | None:
+    """The first of these headers that holds a finite number."""
+    for name in names:
+        try:
+            value = float(resp.headers.get(name, ""))
+        except ValueError:
+            continue
+        if math.isfinite(value):
+            return value
+    return None
+
+
 @dataclass
 class RateState:
     """Keeps request use within ``budget_fraction`` of the vendor's header limit."""
@@ -90,13 +108,7 @@ class RateState:
         return max(1, math.floor(self.limit * self.budget_fraction))
 
     def seconds_until_reset(self, resp: httpx.Response, now: float) -> float | None:
-        if not self.reset_header:
-            return None
-        raw = resp.headers.get(self.reset_header)
-        try:
-            value = float(raw) if raw is not None else None
-        except ValueError:
-            return None
+        value = _number(resp, (self.reset_header,) if self.reset_header else RESET_HEADERS)
         if value is None:
             return None
         if value > 1e9:  # an epoch timestamp rather than a delay
@@ -114,11 +126,9 @@ class RateState:
 
     def after(self, resp: httpx.Response, clock: Callable[[], float]) -> None:
         self.used += 1
-        if self.limit_header and (raw := resp.headers.get(self.limit_header)):
-            try:
-                self.limit = int(raw)
-            except ValueError:
-                pass
+        limit = _number(resp, (self.limit_header,) if self.limit_header else LIMIT_HEADERS)
+        if limit is not None:
+            self.limit = int(limit)
         now = clock()
         wait = self.seconds_until_reset(resp, now)
         if wait is not None:
