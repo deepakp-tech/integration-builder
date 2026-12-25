@@ -21,7 +21,7 @@ from ce_runtime.egress import Exchange, canonical_query
 from ce_runtime.errors import AuthError, CERuntimeError, ForbiddenError
 from ce_runtime.jsonpath import find
 from ce_runtime.mappings import MappedResult, map_records
-from ce_runtime.steps import RunResult, fallback_targets, run
+from ce_runtime.steps import RunResult, fallback_targets, run, spare_mappings
 from schema import EntityResult
 
 _PARAM = re.compile(r"\\\{[A-Za-z_][A-Za-z0-9_]*\\\}")
@@ -169,7 +169,10 @@ def check_counts(
 
     def sources(model: str) -> list[str]:
         out = []
+        spare = spare_mappings(profile, model)
         for step in dict.fromkeys(r["step"] for r in profile["mappings"].get(model, [])):
+            if step in spare:
+                continue
             src = step if step in result.records else result.fallbacks.get(step)
             if src in result.records:
                 out.append(src)

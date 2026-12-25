@@ -12,7 +12,7 @@ from typing import Any
 from pydantic import BaseModel, ValidationError
 
 from ce_runtime.jsonpath import find, has_wildcard
-from ce_runtime.steps import RunResult
+from ce_runtime.steps import RunResult, spare_mappings
 from ce_runtime.transforms import TransformError, apply
 from schema import Provenance, UsageMetric, User, UserStatus
 
@@ -78,7 +78,10 @@ def map_records(
     out = MappedResult()
     try:
         for model, rows in profile["mappings"].items():
+            spare = spare_mappings(profile, model)
             for step, step_rows in _by_step(rows).items():
+                if step in spare:
+                    continue
                 source_step = step if step in result.records else result.fallbacks.get(step)
                 if source_step is None or source_step not in result.records:
                     continue  # forbidden or not run: nothing to map, never zero rows

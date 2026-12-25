@@ -47,7 +47,7 @@ from builder.verify import verify
 from ce_runtime.client import Client
 from ce_runtime.egress import EgressBlocked, EgressTransport
 from ce_runtime.jsonpath import find
-from ce_runtime.steps import fallback_targets
+from ce_runtime.steps import fallback_targets, spare_mappings
 from ce_runtime.transforms import TransformError, apply
 from harness.assertions import JobOutcome, run_job
 from harness.record import Pseudonymizer, with_page_size
@@ -247,6 +247,7 @@ def _usage_summary(profile: dict[str, Any], out: JobOutcome) -> dict[str, Any]:
     assert out.mapped is not None
     rows = out.mapped.usage
     steps = {r["step"] for r in profile["mappings"].get("UsageMetric", [])}
+    steps -= spare_mappings(profile, "UsageMetric")
     owners = fallback_targets(profile)
     readable = bool(steps)
     for step in steps:
