@@ -1,7 +1,8 @@
 """Structured-output model calls: redacted shapes in, a connector profile out (FR2, FR9).
 
 ``extract`` is one call. If its profile fails verification, ``repair`` makes one more call with the
-failed checks, and only what those checks name may change. Invalid output is never patched up.
+failed checks, and only what those checks name may change. Invalid output is never patched up,
+except that a ``source`` with no meaning (``_clean_rows``) is removed before the schema check.
 """
 
 import copy
@@ -18,7 +19,8 @@ from builder.profile import SCHEMA_PATH, validate_profile
 from builder.repair import constrain
 from builder.spec_index import SpecIndex
 from builder.verify import Check, VerificationResult, verify
-from model.adapter import ProviderError, SchemaInvalidOutput, Usage, complete_structured
+from model import adapter
+from model.adapter import ProviderError, SchemaInvalidOutput, Usage
 
 log = logging.getLogger("builder.extract")
 
@@ -31,6 +33,10 @@ SYSTEM_FIELDS = frozenset({"tenant_id", "app_id", "raw", "provenance"})
 
 class ExtractionError(Exception):
     """The job fails: the prompt was too large, the call failed or the output was invalid."""
+
+
+class InvalidPlan(ExtractionError):
+    """The answer failed the profile checks and the schema repair couldn't fix it."""
 
 
 @dataclass
@@ -76,6 +82,27 @@ def _drop_system_fields(profile: dict[str, Any]) -> None:
         profile["mappings"]["User"] = kept
 
 
+def _clean_rows(answer: Any) -> None:
+    """Remove ``source`` where it means nothing: from a fixed value, and from a count when null."""
+    mappings = answer.get("mappings") if isinstance(answer, dict) else None
+    cleaned = 0
+    for rows in mappings.values() if isinstance(mappings, dict) else []:
+        for row in rows if isinstance(rows, list) else []:
+            if not isinstance(row, dict) or "source" not in row:
+                continue
+            transform = row.get("transform")
+            fixed = isinstance(transform, dict) and "const" in transform
+            if fixed or (transform == "count" and row["source"] is None):
+                del row["source"]
+                cleaned += 1
+    if cleaned:
+        log.warning(_compact({"event": "mapping_rows_cleaned", "rows": cleaned}))
+
+
+def complete_structured(prompt: str, json_schema: dict[str, Any]) -> tuple[Any, Usage]:
+    return adapter.complete_structured(prompt, json_schema, clean=_clean_rows)
+
+
 def _call(prompt: str) -> tuple[dict[str, Any], Usage]:
     estimated = estimate_tokens(prompt)
     log.info(_compact({"event": "extract_prompt", "estimated_tokens": estimated}))
@@ -85,10 +112,12 @@ def _call(prompt: str) -> tuple[dict[str, Any], Usage]:
         profile, usage = complete_structured(prompt, json.loads(SCHEMA_PATH.read_text()))
         _drop_system_fields(profile)
         validate_profile(profile)
-    except (SchemaInvalidOutput, ProviderError) as e:
+    except ProviderError as e:
         raise ExtractionError(f"{type(e).__name__}: {e}") from e
+    except SchemaInvalidOutput as e:
+        raise InvalidPlan(f"{type(e).__name__}: {e}") from e
     except jsonschema.ValidationError as e:
-        raise ExtractionError(f"invalid profile: {e.message}") from e
+        raise InvalidPlan(f"invalid profile: {e.message}") from e
     log.info(_compact({"event": "extract_done", "input_tokens": usage.input_tokens}))
     return profile, usage
 
@@ -197,9 +226,7 @@ def _repair_schema(
     for attempt in range(1, MAX_SCHEMA_REPAIRS + 1):
         failed = _schema_repair_checks(err)
         if not failed or not isinstance(err.output, dict):
-            raise ExtractionError(
-                f"SchemaInvalidOutput: {err} ({_offending_detail(err)})"
-            ) from None
+            raise InvalidPlan(f"SchemaInvalidOutput: {err} ({_offending_detail(err)})") from None
         log.warning(
             _compact(
                 {
@@ -223,7 +250,7 @@ def _repair_schema(
             if isinstance(next_err.__cause__, SchemaInvalidOutput):
                 err = next_err.__cause__
             else:
-                raise ExtractionError(
+                raise InvalidPlan(
                     f"{next_err}; prior schema error: {err} ({_offending_detail(err)})"
                 ) from None
         except jsonschema.ValidationError as val_err:
@@ -231,10 +258,10 @@ def _repair_schema(
             out = repaired.profile if repaired is not None else err.output
             err = SchemaInvalidOutput(val_err.message, output=out, path=path)
         except ValueError as val_err:
-            raise ExtractionError(
+            raise InvalidPlan(
                 f"invalid profile after repair: {val_err} ({_offending_detail(err)})"
             ) from None
-    raise ExtractionError(
+    raise InvalidPlan(
         f"SchemaInvalidOutput after {MAX_SCHEMA_REPAIRS} repair attempts: {err}"
         f" ({_offending_detail(err)})"
     )

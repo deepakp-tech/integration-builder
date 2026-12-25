@@ -12,6 +12,7 @@ import math
 import os
 import re
 import time
+from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Protocol
 
@@ -154,13 +155,19 @@ def _cost(input_tokens: int, output_tokens: int) -> float:
 
 
 def _call(
-    provider: Provider, prompt: str, json_schema: dict[str, Any], fallback_used: bool
+    provider: Provider,
+    prompt: str,
+    json_schema: dict[str, Any],
+    fallback_used: bool,
+    clean: Callable[[Any], None] | None = None,
 ) -> tuple[Any, Usage]:
     start = time.monotonic()
     status = "ok"
     in_tok = out_tok = 0
     try:
         obj, in_tok, out_tok = provider.complete(prompt, json_schema)
+        if clean is not None:
+            clean(obj)
         try:
             jsonschema.validate(obj, json_schema)
         except jsonschema.ValidationError as e:
@@ -188,12 +195,16 @@ def _usage(provider: Provider, in_tok: int, out_tok: int, start: float, fb: bool
     )
 
 
-def complete_structured(prompt: str, json_schema: dict[str, Any]) -> tuple[Any, Usage]:
-    """Return JSON matching ``json_schema`` and the call's usage. Refuses prompts with secrets."""
+def complete_structured(
+    prompt: str, json_schema: dict[str, Any], clean: Callable[[Any], None] | None = None
+) -> tuple[Any, Usage]:
+    """Return JSON matching ``json_schema`` and the call's usage. Refuses prompts with secrets.
+
+    ``clean`` may tidy the parsed answer in place; the full schema check runs after it."""
     _guard_secrets(prompt)
     primary = get_provider()
     try:
-        return _call(primary, prompt, json_schema, fallback_used=False)
+        return _call(primary, prompt, json_schema, fallback_used=False, clean=clean)
     except (ProviderError, SchemaInvalidOutput) as err:
         fallback = get_fallback_provider()
         if fallback is None:
@@ -229,4 +240,4 @@ def complete_structured(prompt: str, json_schema: dict[str, Any]) -> tuple[Any, 
                 }
             )
         )
-        return _call(fallback, prompt, json_schema, fallback_used=True)
+        return _call(fallback, prompt, json_schema, fallback_used=True, clean=clean)

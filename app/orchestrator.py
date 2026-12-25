@@ -38,7 +38,7 @@ from app.sample_calendly import SAMPLE_KEY, sample_vendor_client
 from app.states import TERMINAL, JobState, check_transition
 from app.tokens import InvalidTokenFormat, TokenStore
 from builder.discover import APPS_FILE, NEEDS_SPEC_MESSAGE, NeedsSpec, discover
-from builder.extract import Extraction, ExtractionError, extract, repair
+from builder.extract import Extraction, ExtractionError, InvalidPlan, extract, repair
 from builder.render import RenderError, connector_hash, render
 from builder.retrieve import RetrievalError, retrieve
 from builder.shapes import build_shapes
@@ -156,7 +156,8 @@ class Deps:
     max_cost_usd: float = 1.50
     # Hand-checked profiles by app id, used only when the model can't give a usable plan.
     backup_profiles: dict[str, Path] = field(default_factory=dict)
-    model_retries: int = 0  # extra tries when the model provider itself fails
+    # Extra tries, shared by a failing provider and a plan that fails the profile checks.
+    model_retries: int = 0
 
 
 # --- plain-language copy -----------------------------------------------------------------
@@ -626,9 +627,12 @@ class Orchestrator:
                 return extract(shapes, index)
             except ExtractionError as e:
                 busy = isinstance(e.__cause__, ProviderError)
-                if not busy or attempt == self.deps.model_retries:
+                if not (busy or isinstance(e, InvalidPlan)) or attempt == self.deps.model_retries:
                     raise
-                self.deps.sleep(3.0)
+                reason = "provider" if busy else "invalid_plan"
+                log.warning(json.dumps({"event": "model_retry", "reason": reason}))
+                if busy:
+                    self.deps.sleep(3.0)
         raise AssertionError("unreachable")
 
     def _use_backup(self, job_id: str, index: SpecIndex, why: str) -> bool:

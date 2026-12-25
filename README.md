@@ -3,7 +3,7 @@
 [![Python 3.12+](https://img.shields.io/badge/Python-3.12%2B-3776AB?logo=python&logoColor=white)](pyproject.toml)
 [![FastAPI](https://img.shields.io/badge/FastAPI-REST%20API-009688?logo=fastapi&logoColor=white)](app/api.py)
 [![React 19 + TS](https://img.shields.io/badge/React%2019-TypeScript%20%2B%20Vite-1F5F8B?logo=react&logoColor=white)](frontend/package.json)
-[![Backend Tests](https://img.shields.io/badge/pytest-565%20passing-2E7D4F)](tests/)
+[![Backend Tests](https://img.shields.io/badge/pytest-575%20passing-2E7D4F)](tests/)
 [![Frontend Tests](https://img.shields.io/badge/vitest-112%20passing-2E7D4F)](frontend/src/test/)
 [![Read-Only Guard](https://img.shields.io/badge/Egress-GET%20%2F%20HEAD%20Only-1A2230)](ce_runtime/egress.py)
 [![Deploy on Render](https://img.shields.io/badge/Deploy-Render%20Docker-46E3B7?logo=render&logoColor=1A2230)](render.yaml)
@@ -204,7 +204,7 @@ sequenceDiagram
 | [`ce_runtime/mappings.py`](ce_runtime/mappings.py) & [`ce_runtime/transforms.py`](ce_runtime/transforms.py) | Evaluates declarative JSONPath + value maps into strict Pydantic models (`User`, `UsageMetric`, `Provenance` in [`schema.py`](schema.py)). |
 | [`harness/suite.py`](harness/suite.py) & [`harness/faults.py`](harness/faults.py) | Replays scrubbed recordings (zero network calls) through 5 injected fault cases: `server_error_mid_page` (`500`), `forbidden` (`403`), `token_rejected` (`401`), `rate_limited` (`429`), and `repeated_cursor`. |
 | [`model/adapter.py`](model/adapter.py) | Provider-agnostic structured output adapter (`gemini`, `groq`, `fake`), secret-in-prompt guard, token/cost logging, and automatic fallback when prompt size fits the fallback limit. |
-| [`model/providers/gemini.py`](model/providers/gemini.py) | Gemini REST provider (`responseJsonSchema` mode); omits `temperature=0` on Gemini 3 models and sets `thinkingConfig.thinkingLevel` (`minimal` on `lite`, `low` on full) to prevent `MAX_TOKENS` truncation. |
+| [`model/providers/gemini.py`](model/providers/gemini.py) | Gemini REST provider (JSON mode; the prompt carries the schema and the adapter checks every answer against it); omits `temperature=0` on Gemini 3 models and sets `thinkingConfig.thinkingLevel` (`minimal` on `lite`, `low` on full) to prevent `MAX_TOKENS` truncation. |
 
 </details>
 
@@ -283,7 +283,7 @@ Open **`http://localhost:8000`** (`http://localhost:8000/connect` for the build 
 Every security invariant, contract, and UI rule is verified by automated tests:
 
 ```sh
-# Backend lint, formatting & unit/integration/red-team tests (565 passed)
+# Backend lint, formatting & unit/integration/red-team tests (575 passed)
 .venv/bin/ruff check . && .venv/bin/ruff format --check .
 .venv/bin/pytest -m "not live and not docker"
 
@@ -330,7 +330,7 @@ This repository includes a multi-stage [`Dockerfile`](Dockerfile) (Node 24 front
 ├── scripts/            # seed_connector.py (offline backup profile) & smoke_live.py (live E2E check)
 ├── evals/              # Model accuracy log and second-app generality evaluation (Clerk)
 ├── docs/               # PRD, API & event contract, architecture notes, design tokens
-├── tests/              # 565 backend unit, contract, harness, and red-team tests
+├── tests/              # 575 backend unit, contract, harness, and red-team tests
 ├── Dockerfile          # Multi-stage Node 24 + Python 3.12 production container
 └── render.yaml         # Render Blueprint configuration
 ```
