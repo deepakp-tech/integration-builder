@@ -7,6 +7,7 @@ import { Badge } from '../components/Badge';
 import { Banner } from '../components/Banner';
 import { buttonClass } from '../components/Button';
 import { DataTable } from '../components/DataTable';
+import { SampleNote } from '../components/SampleRun';
 import { SkeletonRows } from '../components/Skeleton';
 import { detail as copy } from '../copy/screens';
 import { appName } from './shared';
@@ -50,6 +51,7 @@ export default function Detail() {
         <div>
           <h1 className="h1">{copy.title}</h1>
           <p className="small mt-1">{appName(data.job)}, <span className="mono">{data.job.id}</span>, <span className="mono">{data.job.state}</span></p>
+          {data.job.sample && <div className="mt-2"><SampleNote /></div>}
         </div>
         {traced && <a href={api.traceUrl(id)} download className={buttonClass('secondary', true)}>{copy.trace}</a>}
       </div>

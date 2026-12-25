@@ -10,6 +10,7 @@ import { Banner } from '../components/Banner';
 import { buttonClass } from '../components/Button';
 import { DataTable, type Column } from '../components/DataTable';
 import { jobPath } from '../components/jobs';
+import { SourceBadge } from '../components/SampleRun';
 import { StateMessage } from '../components/StateMessage';
 import { integrationsPage as copy } from '../copy/dashboard';
 import { appName } from './shared';
@@ -82,7 +83,12 @@ export default function Integrations() {
     {
       key: 'status',
       header: copy.columns.status,
-      render: (j) => <Badge tone={TONE[j.state]}>{copy.status[j.state] ?? j.state}</Badge>,
+      render: (j) => (
+        <div className="flex flex-wrap items-center gap-2">
+          {j.sample && <SourceBadge sample />}
+          {!(j.sample && j.state === 'READY') && <Badge tone={TONE[j.state]}>{copy.status[j.state] ?? j.state}</Badge>}
+        </div>
+      ),
     },
     {
       key: 'source',

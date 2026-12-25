@@ -9,8 +9,10 @@ import { buttonClass } from '../components/Button';
 import { Donut } from '../components/charts/Donut';
 import { LineChart } from '../components/charts/LineChart';
 import { jobPath } from '../components/jobs';
+import { SourceBadge } from '../components/SampleRun';
 import { Tour } from '../components/Tour';
 import { overview as copy } from '../copy/dashboard';
+import { sampleRun } from '../copy/sample';
 import { useCalendly, type Calendly } from '../dashboard/live';
 import { Dashboard } from '../dashboard/SampleBanner';
 import { APPS, savingsTotal, usd, WEEKLY_ACTIVE, WEEKS, WITH_ACCESS, type Group } from '../sample/portfolio';
@@ -22,7 +24,7 @@ import { rowsFor } from './overview/rows';
 
 function attentionItems(calendly: Calendly) {
   const sample = APPS.filter((a) => a.group === 'attention').map((a) => ({
-    id: a.id, name: a.name, text: a.note!, state: a.state, tone: a.tone, action: a.fix!, to: `/?app=${a.id}`, live: false,
+    id: a.id, name: a.name, text: a.note!, state: a.state, tone: a.tone, action: a.fix!, to: `/?app=${a.id}`, live: false, sampleRun: false,
   }));
   const jobs = calendly.status === 'live' || calendly.status === 'none' ? calendly.jobs : [];
   const live = jobs
@@ -30,7 +32,7 @@ function attentionItems(calendly: Calendly) {
     .slice(0, 3)
     .map((j) => ({
       id: j.id, name: j.app_name.replace(/^./, (c) => c.toUpperCase()), text: j.message,
-      state: j.state === 'HELD_FOR_REVIEW' ? 'Held for review' : 'Paused', tone: 'warn' as const, action: 'Open', to: jobPath(j), live: true,
+      state: j.state === 'HELD_FOR_REVIEW' ? 'Held for review' : 'Paused', tone: 'warn' as const, action: 'Open', to: jobPath(j), live: true, sampleRun: !!j.sample,
     }));
   return [...live, ...sample];
 }
@@ -48,7 +50,7 @@ export default function Overview() {
 
   const rows = rowsFor(calendly);
   const items = attentionItems(calendly);
-  const sending = rows.filter((r) => r.source === 'live' || (r.source === 'sample' && r.people !== null)).length;
+  const sending = rows.filter((r) => (r.source === 'live' && !r.sampleRun) || (r.source === 'sample' && r.people !== null)).length;
   const first = WEEKLY_ACTIVE[0];
   const last = WEEKLY_ACTIVE[WEEKLY_ACTIVE.length - 1];
   const n = (v: number) => v.toLocaleString('en-US');
@@ -57,7 +59,9 @@ export default function Overview() {
   const soon = upcomingRenewals();
   const soonest = soon[0] ? `${soon[0].name} (${copy.renewals.in(soon[0].renewsIn!)})` : '';
   const jobs = calendly.status === 'live' || calendly.status === 'none' ? calendly.jobs : [];
-  const liveJobs = jobs.filter((j) => j.state === 'READY').length;
+  const liveJobs = jobs.filter((j) => j.state === 'READY' && !j.sample).length;
+  const sampleJobs = jobs.filter((j) => j.sample).length;
+  const realJobs = jobs.length - sampleJobs;
   const summaryCards = [
     {
       to: '/savings',
@@ -77,7 +81,10 @@ export default function Overview() {
     {
       to: '/integrations',
       title: copy.summary.integrationsTitle,
-      body: copy.summary.integrationsBody(liveJobs, jobs.length),
+      body: [
+        ...(realJobs > 0 || sampleJobs === 0 ? [copy.summary.integrationsBody(liveJobs, realJobs)] : []),
+        ...(sampleJobs > 0 ? [sampleRun.runs(sampleJobs)] : []),
+      ].join(' · '),
       link: copy.summary.integrationsLink,
       badge: null,
     },
@@ -109,7 +116,7 @@ export default function Overview() {
               <AppTile name={it.name} />
               <div className="min-w-0 flex-main">
                 <div className="flex items-center gap-2 font-semibold">
-                  {it.name} <Badge tone={it.live ? 'ok' : 'idle'}>{it.live ? copy.live.badge : copy.live.sample}</Badge>
+                  {it.name} {it.live ? <SourceBadge sample={it.sampleRun} /> : <Badge tone="idle">{copy.live.sample}</Badge>}
                 </div>
                 <div className="small">{it.text}</div>
               </div>

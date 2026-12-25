@@ -5,6 +5,7 @@ import { AppTile } from '../../components/AppTile';
 import { Badge } from '../../components/Badge';
 import { Button, buttonClass } from '../../components/Button';
 import { ConnectionLine, type LineState } from '../../components/ConnectionLine';
+import { SourceBadge } from '../../components/SampleRun';
 import { Skeleton } from '../../components/Skeleton';
 import { StateMessage } from '../../components/StateMessage';
 import { overview } from '../../copy/dashboard';
@@ -123,7 +124,7 @@ export function AppsTable({ rows, tab, onTab, onOpen }: Props) {
                         <div className="small flex items-center gap-2">
                           {r.kind}
                           {r.source === 'sample' && <Badge tone="idle">{overview.live.sample}</Badge>}
-                          {r.source === 'live' && <Badge tone="ok">{overview.live.badge}</Badge>}
+                          {r.source === 'live' && <SourceBadge sample={r.sampleRun} />}
                         </div>
                       </div>
                     </div>

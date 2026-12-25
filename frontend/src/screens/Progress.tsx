@@ -12,6 +12,7 @@ import { SkeletonRows } from '../components/Skeleton';
 import { useToast } from '../components/Toasts';
 import { safety, toast } from '../copy/dashboard';
 import { errors } from '../copy/common';
+import { sampleRun } from '../copy/sample';
 import { progress as copy } from '../copy/screens';
 import { appName, Dropped, JobStop, keyNoteFor, TechnicalLink } from './shared';
 
@@ -110,7 +111,7 @@ export default function Progress() {
   if (error?.status === 404) return <Banner tone="risk" title={error.message} />;
   return (
     <div className="flex flex-col gap-6">
-      <FlowHeader stage={done ? (job.state === 'READY' ? 'live' : 'review') : 'test'} title={copy.title} app={app} keyNote={keyNoteFor(job)} stopped={!!job && STOPPED.includes(job.state)} />
+      <FlowHeader stage={done ? (job.state === 'READY' ? 'live' : 'review') : 'test'} title={job?.sample ? sampleRun.progressTitle : copy.title} app={app} keyNote={keyNoteFor(job)} stopped={!!job && STOPPED.includes(job.state)} sample={job?.sample} />
       {error && <Dropped onReconnect={refresh} />}
       {!job && !error && <SkeletonRows label={copy.activity} rows={4} />}
       {job && done && <DoneBanner job={job} />}

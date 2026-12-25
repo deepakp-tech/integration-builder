@@ -48,6 +48,8 @@ export interface Usage {
 export interface Job {
   id: string;
   app_name: string;
+  /** Calendly's answers are invented. The server always sends this. */
+  sample?: boolean;
   docs_url: string | null;
   state: JobState;
   message: string;
@@ -165,4 +167,6 @@ export interface Account {
   role?: 'admin' | 'employee';
   /** The sample person an employee account belongs to. */
   person_id?: string | null;
+  /** Whether the server runs as a public demo. */
+  demo_access?: boolean;
 }

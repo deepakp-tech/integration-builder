@@ -25,6 +25,7 @@ TABLES: dict[str, str] = {
             faults_json TEXT,
             failure_json TEXT,
             source TEXT,
+            sample INTEGER NOT NULL DEFAULT 0,
             model_input_tokens INTEGER NOT NULL DEFAULT 0,
             model_output_tokens INTEGER NOT NULL DEFAULT 0,
             cost_usd REAL NOT NULL DEFAULT 0,

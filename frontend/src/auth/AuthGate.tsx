@@ -17,6 +17,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
   const [demo, setDemo] = useState(false);
   const enter = useCallback((account: Account) => {
     setWorkspace(account.tenant_id);
+    if (account.demo_access !== undefined) setDemo(account.demo_access);
     setState({ status: 'in', account });
   }, []);
   useEffect(() => {

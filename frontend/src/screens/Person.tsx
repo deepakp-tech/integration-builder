@@ -1,8 +1,8 @@
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 
-import { Badge } from '../components/Badge';
 import { buttonClass } from '../components/Button';
+import { SourceBadge } from '../components/SampleRun';
 import { StateMessage } from '../components/StateMessage';
 import { overview, person as copy, placeholderPerson } from '../copy/dashboard';
 import { useCalendly } from '../dashboard/live';
@@ -99,7 +99,7 @@ export default function Person() {
         <p className="small flex items-center gap-2 py-3" data-app="calendly">
           <strong>Calendly:</strong>
           {calendly.status === 'live' ? (
-            <><Badge tone="ok">{overview.live.badge}</Badge>{copy.calendlyLive}</>
+            <><SourceBadge sample={calendly.live.job.sample} />{copy.calendlyLive}</>
           ) : calendly.status === 'none' ? (
             <Link to="/connect">{overview.live.connect}</Link>
           ) : calendly.status === 'error' ? overview.live.failed : overview.live.loading}

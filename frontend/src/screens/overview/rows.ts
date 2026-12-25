@@ -15,6 +15,8 @@ export interface Row {
   people: number | null;
   active: number | null;
   estimated: boolean;
+  /** Calendly from a sample run: its numbers are invented. */
+  sampleRun?: boolean;
   updated: string;
   level: Level;
   teams: Department[];
@@ -38,6 +40,7 @@ export function calendlyRow(c: Calendly): Row {
   return {
     ...base,
     source: 'live',
+    sampleRun: !!job.sample,
     group: partial ? 'attention' : 'healthy',
     state: partial ? 'Partial view' : copy.live.state,
     tone: partial ? 'info' : 'ok',

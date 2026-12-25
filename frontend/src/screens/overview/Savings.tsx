@@ -4,6 +4,7 @@ import { Link } from 'react-router-dom';
 import { AppTile } from '../../components/AppTile';
 import { Badge } from '../../components/Badge';
 import { Button, buttonClass } from '../../components/Button';
+import { SourceBadge } from '../../components/SampleRun';
 import { overview } from '../../copy/dashboard';
 import type { Calendly } from '../../dashboard/live';
 import { APPS, unusedSeats } from '../../sample/portfolio';
@@ -24,7 +25,7 @@ function CalendlyLine({ calendly, onReview }: { calendly: Calendly; onReview: ()
     <li className="flex flex-wrap items-center gap-3 border-t border-line-2 py-3" data-app="calendly">
       <AppTile name="Calendly" />
       <div className="min-w-0 flex-main">
-        <div className="flex items-center gap-2 font-semibold">Calendly {live && <Badge tone="ok">{overview.live.badge}</Badge>}</div>
+        <div className="flex items-center gap-2 font-semibold">Calendly {live && <SourceBadge sample={live.job.sample} />}</div>
         <div className="small">{text}</div>
       </div>
       {calendly.status === 'none' && <Link to="/connect" className={buttonClass('secondary', true)}>{overview.connect}</Link>}

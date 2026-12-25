@@ -34,6 +34,7 @@ from app.hold import hold_reasons
 from app.people import invitation_steps, member_steps
 from app.plan_gaps import plan_gaps
 from app.progress import watch_reads
+from app.sample_calendly import SAMPLE_KEY, sample_vendor_client
 from app.states import TERMINAL, JobState, check_transition
 from app.tokens import InvalidTokenFormat, TokenStore
 from builder.discover import APPS_FILE, NEEDS_SPEC_MESSAGE, NeedsSpec, discover
@@ -107,6 +108,10 @@ class TokenFormatError(OrchestratorError):
 
 class CountMismatch(OrchestratorError):
     status, code = 422, "count_mismatch"
+
+
+class SampleTakesNoKey(OrchestratorError):
+    status, code = 409, "sample_run"
 
 
 class TooManyConnectionTests(OrchestratorError):
@@ -184,6 +189,7 @@ STATE_COPY: dict[JobState, tuple[str, str]] = {
         "A CloudEagle engineer will review it.",
     ),
 }
+SAMPLE_READY = "Your {app} sample run is finished."
 FAIL_COPY = {
     "budget_exceeded:cost": "This build used more than its $1.50 limit, so we stopped it.",
     "budget_exceeded:steps": "This build took more steps than allowed, so we stopped it.",
@@ -348,6 +354,18 @@ class Orchestrator:
         raw = self._row(job_id)["config_json"]
         return json.loads(raw) if raw else None
 
+    def _token(self, row: sqlite3.Row) -> str | None:
+        """The job's key. A sample job's isn't a secret, so a restart just puts it back."""
+        token = self.tokens.get(row["id"])
+        if token is None and row["sample"]:
+            token = SAMPLE_KEY
+            self.tokens.put(row["id"], token)
+        return token
+
+    def _vendor_client(self, row: sqlite3.Row) -> VendorClientFactory:
+        """Chosen by the job's stored flag, never by what its key looks like."""
+        return sample_vendor_client if row["sample"] else self.deps.vendor_client
+
     def _job_dir(self, job_id: str) -> Path:
         return self.deps.data_dir / "jobs" / job_id
 
@@ -474,6 +492,7 @@ class Orchestrator:
         row = self._row(job_id)
         trace = {
             "job_id": job_id,
+            "sample": bool(row["sample"]),
             "state": row["state"],
             "reason": row["state_reason"],
             "steps": self._steps(job_id),
@@ -490,16 +509,23 @@ class Orchestrator:
 
     @_locked
     def create_job(
-        self, app_name: str, docs_url: str | None, tenant_id: str = DEFAULT_TENANT
+        self,
+        app_name: str,
+        docs_url: str | None,
+        tenant_id: str = DEFAULT_TENANT,
+        sample: bool = False,
     ) -> str:
+        """A ``sample`` job is always for Calendly, whatever else was asked for."""
+        if sample:
+            app_name, docs_url = "Calendly", None
         if not app_name or not app_name.strip():
             raise BadRequest("Name the app to connect.")
         job_id = "job_" + uuid.uuid4().hex[:12]
         msg, nxt = STATE_COPY[S.NEW]
         with self.conn:
             self.conn.execute(
-                "INSERT INTO jobs (id, tenant_id, app_name, docs_url, state, message, next_step)"
-                " VALUES (?, ?, ?, ?, ?, ?, ?)",
+                "INSERT INTO jobs (id, tenant_id, app_name, docs_url, state, message, next_step,"
+                " sample, token_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 (
                     job_id,
                     tenant_id,
@@ -508,8 +534,12 @@ class Orchestrator:
                     S.NEW.value,
                     msg.format(app=app_name),
                     nxt,
+                    int(sample),
+                    "connected" if sample else "missing",
                 ),
             )
+        if sample:
+            self.tokens.put(job_id, SAMPLE_KEY)
         self._transition(job_id, S.INGESTING)
         return job_id
 
@@ -530,8 +560,12 @@ class Orchestrator:
                 return
             self._update(job_id, spec_hash=found.sha256)
             self._transition(job_id, S.PROFILING)
-            connector = self._approved_connector(
-                _app_id(row["app_name"]), found.sha256, row["tenant_id"]
+            connector = (
+                None  # a sample run always shows the AI step
+                if row["sample"]
+                else self._approved_connector(
+                    _app_id(row["app_name"]), found.sha256, row["tenant_id"]
+                )
             )
             if connector is not None:
                 self._reuse(job_id, connector)
@@ -669,12 +703,13 @@ class Orchestrator:
         self, app_id: str, spec_hash: str, tenant_id: str
     ) -> sqlite3.Row | None:
         """The newest READY connector of this app and spec, if intact: this customer's own, or one
-        an engineer checked. One customer's approval never decides what another customer runs."""
+        an engineer checked. One customer's approval never decides what another customer runs, and
+        a sample run's connector is never reused."""
         rows = self.conn.execute(
             "SELECT c.config_json, c.content_hash, c.source, j.code FROM connectors c"
             " JOIN jobs j ON j.id = c.job_id"
             " WHERE c.app_id = ? AND c.spec_hash = ? AND j.state = ?"
-            " AND (j.tenant_id = ? OR c.source = ?) ORDER BY c.id DESC",
+            " AND j.sample = 0 AND (j.tenant_id = ? OR c.source = ?) ORDER BY c.id DESC",
             (app_id, spec_hash, S.READY.value, tenant_id, HAND_CHECKED),
         ).fetchall()
         for r in rows:
@@ -830,7 +865,7 @@ class Orchestrator:
                 " we've stopped further tests. Continue to the plan: the test run checks the"
                 " token again."
             )
-        token = self.tokens.get(job_id)
+        token = self._token(row)
         profile = connection_profile(_app_id(app), row["docs_url"])
         if token is None:
             return {
@@ -849,7 +884,7 @@ class Orchestrator:
                 "technical": None,
             }
         with self._step(job_id, "connection_test") as d:
-            client = self.deps.vendor_client(
+            client = self._vendor_client(row)(
                 profile["base_url"], token, self._job_dir(job_id) / "connection_test"
             )
             del token
@@ -938,6 +973,11 @@ class Orchestrator:
         hands it to a background thread)."""
         with self._db:
             row = self._row(job_id)
+            if row["sample"]:  # refused before anything else, so a real key is never kept
+                raise SampleTakesNoKey(
+                    "This is a sample run, so it doesn't need a key and we haven't kept the one"
+                    " you sent. To use your own account, start a real connection."
+                )
             try:
                 self.tokens.validate(token)
             except InvalidTokenFormat:
@@ -967,7 +1007,7 @@ class Orchestrator:
             raise HashMismatch(
                 "The connector changed after you approved it. Please review it again."
             )
-        token = self.tokens.get(job_id)
+        token = self._token(row)
         if token is None:
             self._update(job_id, token_status="missing")
             self._transition(job_id, S.PAUSED_AUTH, message="We need a token to run the test.")
@@ -977,7 +1017,7 @@ class Orchestrator:
         app_id = _app_id(row["app_name"])
         try:
             with self._step(job_id, "testing") as d:
-                client = self.deps.vendor_client(profile["base_url"], token, self._job_dir(job_id))
+                client = self._vendor_client(row)(profile["base_url"], token, self._job_dir(job_id))
                 del token
                 _tag(client, "test_run")
                 self._update(job_id, reads_json=None, faults_json=None)
@@ -1294,7 +1334,7 @@ class Orchestrator:
                 "count_check": check,
                 "job_state": S.FAILED.value,
             }
-        self._transition(job_id, S.READY)
+        self._transition(job_id, S.READY, message=SAMPLE_READY if row["sample"] else None)
         return {
             "approval_id": f"apr_{approval}",
             "kind": "results",
@@ -1308,7 +1348,8 @@ class Orchestrator:
         dataset = json.loads((self._job_dir(job_id) / "dataset.json").read_text())
         out = self.deps.data_dir / "published" / f"{job_id}.json"
         out.parent.mkdir(parents=True, exist_ok=True)
-        out.write_text(json.dumps({**dataset, "content_hash": content_hash}, indent=2) + "\n")
+        published = {**dataset, "sample": bool(row["sample"]), "content_hash": content_hash}
+        out.write_text(json.dumps(published, indent=2) + "\n")
         code_path = self._job_dir(job_id) / "connector.py"
         code_path.write_text(row["code"])
         with self.conn:
@@ -1340,6 +1381,7 @@ class Orchestrator:
         return {
             "id": r["id"],
             "app_name": r["app_name"],
+            "sample": bool(r["sample"]),
             "docs_url": r["docs_url"],
             "state": r["state"],
             "message": r["message"],

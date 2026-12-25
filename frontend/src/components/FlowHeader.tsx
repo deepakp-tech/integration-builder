@@ -1,8 +1,10 @@
 import { Link } from 'react-router-dom';
 
 import { flow, stages, type Stage } from '../copy/flow';
+import { sampleRun } from '../copy/sample';
 import { ConnectionLine } from './ConnectionLine';
 import { ConnectionScene } from './ConnectionScene';
+import { SampleNote } from './SampleRun';
 
 interface Props {
   stage: Stage;
@@ -12,10 +14,13 @@ interface Props {
   keyNote?: string;
   /** The job is paused or held: nothing is moving, so don't draw it as moving. */
   stopped?: boolean;
+  /** A sample job: say so on every step, and never call it live. */
+  sample?: boolean;
 }
 
-export function FlowHeader({ stage, title, app, keyNote, stopped }: Props) {
+export function FlowHeader({ stage, title, app, keyNote, stopped, sample }: Props) {
   const s = stages[stage];
+  const name = sample && stage === 'live' ? sampleRun.badge : s.name;
   const still = <T extends string>(state: T) => (stopped && state === 'live' ? 'warn' : state);
   const columns = [
     { head: app, note: keyNote ?? s.notes[0], align: 'text-left' },
@@ -28,8 +33,9 @@ export function FlowHeader({ stage, title, app, keyNote, stopped }: Props) {
         <div className="flex flex-col gap-2">
           <Link to="/" className="text-sm font-medium no-underline">{flow.back}</Link>
           <h1 className="h1">{title}</h1>
+          {sample && <SampleNote />}
         </div>
-        <p className="small num">{flow.step(s.num, s.name)}</p>
+        <p className="small num">{flow.step(s.num, name)}</p>
       </div>
       <div className="panel px-6 py-5">
         {stage === 'connect' && <div className="mb-4 hidden sm:block"><ConnectionScene app={app} /></div>}

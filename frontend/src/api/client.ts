@@ -52,6 +52,7 @@ export const api = {
   signOut: () => request<unknown>('POST', '/session/end', {}),
   createJob: (app_name: string, docs_url: string | null = null) =>
     request<Job>('POST', '/jobs', { app_name, docs_url }),
+  createSampleJob: () => request<Job>('POST', '/jobs', { app_name: 'Calendly', sample: true }),
   listJobs: () => request<{ jobs: Job[] }>('GET', '/jobs').then((r) => r.jobs),
   getJob: (id: string) => request<Job>('GET', job(id)),
   submitToken: (id: string, token: string) =>

@@ -9,6 +9,7 @@ from tests.app.conftest import TOKEN
 JOB_KEYS = {
     "id",
     "app_name",
+    "sample",
     "docs_url",
     "state",
     "message",

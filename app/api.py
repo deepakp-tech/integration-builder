@@ -38,6 +38,7 @@ log = logging.getLogger("app.api")
 class CreateJob(BaseModel):
     app_name: str = Field(min_length=1)
     docs_url: str | None = None
+    sample: bool = False
 
 
 class SignIn(BaseModel):
@@ -115,13 +116,16 @@ def create_app(orch: Orchestrator, ui_dir: Path | None = None, auth: Auth | None
     def health() -> dict[str, str]:
         return {"status": "ok"}
 
+    def _public(account: Account) -> dict[str, Any]:
+        return {**account.public(), "demo_access": auth is not None and auth.demo}
+
     @public.get("/session")
     def session(request: Request) -> Response:
         account = auth.account(request.cookies.get(COOKIE)) if auth else None
         if account is None:
             demo = {"demo_access": auth is not None and auth.demo}
             return _error(401, "signed_out", "Sign in to continue.", demo)
-        return JSONResponse(account.public())
+        return JSONResponse(_public(account))
 
     @public.post("/session")
     def sign_in(body: SignIn, request: Request) -> Response:
@@ -144,7 +148,7 @@ def create_app(orch: Orchestrator, ui_dir: Path | None = None, auth: Auth | None
 
     def _start_session(request: Request, value: str, account: Account) -> Response:
         https = request.headers.get("x-forwarded-proto", request.url.scheme) == "https"
-        response = JSONResponse(account.public())
+        response = JSONResponse(_public(account))
         response.set_cookie(
             COOKIE, value, max_age=SESSION_SECONDS, httponly=True, samesite="lax", secure=https
         )
@@ -188,7 +192,11 @@ def create_app(orch: Orchestrator, ui_dir: Path | None = None, auth: Auth | None
     def create_job(
         body: CreateJob, tasks: BackgroundTasks, owner: str | None = Depends(tenant)
     ) -> dict[str, Any]:
-        job_id = orch.create_job(body.app_name, body.docs_url, owner or DEFAULT_TENANT)
+        if body.sample and not (auth and auth.demo):
+            raise NotFound("The sample run isn't available.")
+        job_id = orch.create_job(
+            body.app_name, body.docs_url, owner or DEFAULT_TENANT, sample=body.sample
+        )
         tasks.add_task(orch.build, job_id)
         return orch.get_job(job_id)
 

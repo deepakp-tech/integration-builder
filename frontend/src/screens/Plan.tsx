@@ -57,7 +57,7 @@ export default function Plan() {
   const progressPath = `/jobs/${encodeURIComponent(id)}/progress`;
   return (
     <div className="flex flex-col gap-6">
-      <FlowHeader stage="plan" title={copy.title} app={app} keyNote={keyNoteFor(job)} />
+      <FlowHeader stage="plan" title={copy.title} app={app} keyNote={keyNoteFor(job)} sample={job?.sample} />
       {jobError && (jobError.status === 404 ? <Banner tone="risk" title={jobError.message} /> : <Dropped onReconnect={refresh} />)}
       {!data && job && <JobStop job={job} onResumed={refresh} />}
       {!data && job && plan.error && ['NEW', 'INGESTING', 'PROFILING', 'VERIFYING'].includes(job.state) && (
